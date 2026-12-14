@@ -126,6 +126,13 @@ else
   exit 1
 fi
 
+# Monitoring is a separate project: when it fails, the workflow turns red but the release stays.
+start_monitoring() {
+  CONFIG_HASH="$(find infra/monitoring -type f | sort | xargs sha256sum | sha256sum | cut -c1-12)" \
+    docker compose --env-file .env -f infra/monitoring/compose.yaml \
+    up -d --quiet-pull --wait --wait-timeout 420 --remove-orphans
+}
+
 # Old releases and their images. The running one and the previous one always stay.
 find releases -name 'sha-*.tgz' -printf '%T@ %p\n' | sort -rn | tail -n +$((keep + 1)) | cut -d' ' -f2 |
   while read -r old; do
@@ -135,3 +142,9 @@ find releases -name 'sha-*.tgz' -printf '%T@ %p\n' | sort -rn | tail -n +$((keep
     rm -f "$old"
   done
 echo "== $release is live"
+
+if [[ -f infra/monitoring/compose.yaml ]]; then
+  echo "== Starting monitoring"
+  start_monitoring || { echo "== The application is running, but monitoring is not healthy"; exit 1; }
+  echo "== Monitoring is running"
+fi

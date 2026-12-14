@@ -5,6 +5,8 @@ x-logging: &logging
   options:
     max-size: 10m
     max-file: "3"
+    # Fluent Bit collects only the containers that have this.
+    labels: com.docker.compose.service
 
 x-service: &service
   restart: unless-stopped

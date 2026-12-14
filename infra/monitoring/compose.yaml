@@ -1,0 +1,204 @@
+# Metrics, alerts and logs. A project of its own, so it never takes part in deploying or rolling
+# back the application; it joins the application's private network.
+name: cinema-monitoring
+
+x-base: &base
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "2"}
+
+# Recreates a container when the configuration files change; deploy.sh sets the value.
+x-configured: &configured
+  <<: *base
+  labels: {cinema.config: "${CONFIG_HASH:-local}"}
+
+services:
+  prometheus:
+    <<: *configured
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+    networks: [cinema, admin]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+
+  alertmanager:
+    <<: *configured
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    networks: [cinema, admin]
+    ports: ["127.0.0.1:9093:9093"]
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    mem_limit: 48m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+
+  grafana:
+    <<: *configured
+    image: grafana/grafana:13.4.0
+    networks: [cinema, admin]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GOMEMLIMIT: 200MiB
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/cinema-dashboards/overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/cinema-dashboards:ro
+      - grafana-data:/var/lib/grafana
+    mem_limit: 320m
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+
+  node-exporter:
+    <<: *base
+    image: prom/node-exporter:v1.13.1
+    command: [--path.rootfs=/host, --collector.disable-defaults, --collector.cpu, --collector.loadavg, --collector.meminfo, --collector.filesystem, --collector.diskstats]
+    networks: [cinema]
+    pid: host
+    volumes: ["/:/host:ro"]
+    mem_limit: 32m
+
+  # 0.55 or later: older versions cannot name containers on Docker 29.
+  cadvisor:
+    <<: *base
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service
+      - --enable_metrics=cpu,memory,oom_event
+    networks: [cinema]
+    # The kernel log tells which container ran out of memory.
+    devices: [/dev/kmsg]
+    cap_add: [SYSLOG]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    mem_limit: 128m
+
+  # Asks the gateway for a page the way a visitor would, and reads the certificate's expiry date.
+  blackbox:
+    <<: *configured
+    image: prom/blackbox-exporter:v0.30.0
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    networks: [cinema]
+    volumes: ["./blackbox:/etc/blackbox:ro"]
+    mem_limit: 32m
+
+  # No password: only fluent-bit and Kibana can reach this network.
+  elasticsearch:
+    <<: *base
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    networks: [logs]
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms384m -Xmx384m -XX:MaxDirectMemorySize=128m
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ingest.geoip.downloader.enabled: "false"
+    volumes: [elasticsearch-data:/usr/share/elasticsearch/data]
+    mem_limit: 1g
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+
+  elasticsearch-setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    entrypoint: [bash, /setup/setup.sh]
+    networks: [logs]
+    volumes: ["./elasticsearch:/setup:ro"]
+    mem_limit: 64m
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+
+  fluent-bit:
+    <<: *configured
+    image: fluent/fluent-bit:5.2.1
+    command: [/fluent-bit/bin/fluent-bit, -c, /config/fluent-bit.yaml]
+    networks: [logs]
+    volumes:
+      - ./fluent-bit:/config:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - fluent-bit-state:/state
+    mem_limit: 64m
+    depends_on:
+      elasticsearch-setup: {condition: service_completed_successfully}
+
+  # Only started when needed, because it uses as much memory as three services.
+  kibana:
+    <<: *base
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    profiles: [kibana]
+    restart: "no"
+    networks: [logs, admin]
+    ports: ["127.0.0.1:5601:5601"]
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      NODE_OPTIONS: --max-old-space-size=900
+      TELEMETRY_OPTIN: "false"
+    mem_limit: 1280m
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 240s
+
+  kibana-setup:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    profiles: [kibana]
+    entrypoint: [bash, /setup/setup.sh]
+    networks: [logs]
+    volumes: ["./kibana:/setup:ro"]
+    mem_limit: 64m
+    depends_on:
+      kibana: {condition: service_healthy}
+
+networks:
+  cinema:
+    name: cinema_internal
+    external: true
+  # Lets the ports above be published on the host's loopback.
+  admin:
+  logs:
+    internal: true
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  elasticsearch-data:
+  fluent-bit-state:

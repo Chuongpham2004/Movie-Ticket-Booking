@@ -1,0 +1,106 @@
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: up{job="services"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.application }} không hoạt động"
+          action: "Xem log của container, rồi khởi động lại hoặc rollback."
+      - alert: GatewayDown
+        expr: probe_success{job="gateway"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Nginx không trả lời, khách không vào được hệ thống"
+          action: "Kiểm tra container nginx."
+      - alert: MonitoringTargetDown
+        expr: up{job!="services"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Không lấy được metrics từ {{ $labels.job }}"
+          action: "Các cảnh báo dựa trên nguồn này tạm thời không hoạt động."
+      - alert: CertificateExpiring
+        expr: probe_ssl_earliest_cert_expiry{job="certificate"} - time() < 2 * 86400
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Chứng chỉ HTTPS hết hạn sau {{ $value | humanizeDuration }}"
+          action: "Việc tự gia hạn đang lỗi. Xem log của container certbot và kiểm tra cổng 80."
+
+  - name: requests
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum by (application) (rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.application }}: {{ $value | humanizePercentage }} request bị lỗi 5xx"
+          action: "Tìm log mức ERROR của service này trên Kibana."
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (application, le) (
+            rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.application }}: 5% request chậm hơn {{ $value | humanizeDuration }}"
+          action: "Xem CPU của máy chủ và kết nối database trên Grafana."
+
+  - name: saga
+    rules:
+      - alert: DeadLetters
+        expr: rabbitmq_detailed_queue_messages_ready{queue=~".+[.]dlq"} > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} sự kiện không xử lý được trong {{ $labels.queue }}"
+          action: "Một booking có thể đang dở dang. Xem log của service nhận, sửa lỗi rồi gửi lại sự kiện."
+      - alert: OutboxStuck
+        expr: min_over_time(cinema_outbox_pending[3m]) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.application }}: {{ $value }} sự kiện chưa gửi được"
+          action: "Kiểm tra RabbitMQ. Sự kiện vẫn còn trong database và sẽ tự gửi lại."
+      - alert: TicketEmailFailed
+        expr: increase(cinema_emails_total{result="failed"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Có email vé đã hết lượt gửi lại"
+          action: "Xem bảng notification có status FAILED."
+
+  - name: capacity
+    rules:
+      - alert: ContainerOutOfMemory
+        expr: increase(container_oom_events_total[10m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Container {{ $labels.service }} bị dừng vì hết RAM"
+          action: "Tăng giới hạn RAM hoặc tìm chỗ rò rỉ bộ nhớ."
+      - alert: ContainerMemoryHigh
+        expr: |
+          container_memory_working_set_bytes / (container_spec_memory_limit_bytes > 0) > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} dùng {{ $value | humanizePercentage }} RAM được cấp"
+          action: "Theo dõi; container sẽ bị dừng khi đạt 100%."
+      - alert: ServerMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Máy chủ chỉ còn {{ $value | humanizePercentage }} RAM"
+          action: "Tắt Kibana nếu đang bật."
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Ổ đĩa chỉ còn {{ $value | humanizePercentage }}"
+          action: "Xóa image cũ bằng docker image prune và xem dung lượng backup."
