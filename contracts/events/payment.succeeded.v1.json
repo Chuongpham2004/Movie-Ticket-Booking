@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "payment.succeeded v1",
+  "description": "The customer paid. Published by payment-service.",
+  "type": "object",
+  "required": [
+    "messageId",
+    "type",
+    "version",
+    "occurredAt",
+    "aggregateId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "payment.succeeded"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The booking ID."
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bookingId",
+        "paymentId",
+        "amount"
+      ],
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Vietnamese dong."
+        }
+      }
+    }
+  }
+}

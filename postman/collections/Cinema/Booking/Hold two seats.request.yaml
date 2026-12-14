@@ -1,0 +1,26 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/bookings'
+order: 2000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Authorization
+    value: 'Bearer {{user_token}}'
+  - key: Idempotency-Key
+    value: 'e2e-{{run_id}}-1'
+body:
+  type: json
+  content: |-
+    {
+      "showtimeId": "{{showtime_id}}",
+      "seatIds": ["{{seat_1}}", "{{seat_2}}"]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 201', () => pm.response.to.have.status(201));
+      pm.test('waits for payment', () => pm.expect(pm.response.json().status).to.eql('PENDING_PAYMENT'));
+      pm.test('adds up the price', () => pm.expect(pm.response.json().totalAmount).to.eql(210000));
+      pm.collectionVariables.set('booking_id', pm.response.json().id);

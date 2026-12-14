@@ -20,13 +20,11 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.rabbitmq.RabbitMQContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 @Tag("integration")
@@ -41,21 +39,10 @@ class MessagingIntegrationTests {
   record Handled(EventEnvelope event, String mdcCorrelationId) {}
 
   @SpringBootApplication
+  @Import(MessagingContainers.class)
   static class App {
     final List<Handled> handled = new CopyOnWriteArrayList<>();
     @Autowired Inbox inbox;
-
-    @Bean
-    @ServiceConnection
-    static PostgreSQLContainer postgres() {
-      return new PostgreSQLContainer("postgres:17-alpine");
-    }
-
-    @Bean
-    @ServiceConnection
-    static RabbitMQContainer rabbitmq() {
-      return new RabbitMQContainer("rabbitmq:4-management-alpine");
-    }
 
     @Bean
     Declarables testQueue() {

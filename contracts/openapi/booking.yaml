@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: Booking Service
+  version: 1.0.0
+  description: Seat availability and bookings. Prices are Vietnamese dong.
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Compose
+tags:
+  - name: Seats
+    description: Seat availability
+  - name: Bookings
+    description: Bookings of the signed-in user
+security:
+  - bearer: []
+paths:
+  /api/v1/showtimes/{id}/seats:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Seats]
+      operationId: listSeats
+      summary: List the seats of a showtime with prices and availability
+      security: []
+      responses:
+        '200':
+          description: Seats by row and number
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Seat'}
+        '400':
+          description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '404':
+          description: Not on sale, or created moments ago and still on its way (SHOWTIME_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/bookings:
+    post:
+      tags: [Bookings]
+      operationId: createBooking
+      summary: Hold up to 8 seats for 5 minutes while paying
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: New random value for each booking attempt; keep it when retrying. Remembered for one day.
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{8,64}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingRequest'}
+      responses:
+        '201':
+          description: All seats are held. Repeating a request with the same key returns the same booking.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Booking'}
+        '400':
+          description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: SHOWTIME_NOT_FOUND
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '409':
+          description: At least one seat is taken, so none is held (SEAT_TAKEN)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '422':
+          description: SEAT_NOT_FOUND, SHOWTIME_STARTED or IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+    get:
+      tags: [Bookings]
+      operationId: listMyBookings
+      summary: List my latest 50 bookings
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Booking'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/bookings/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Bookings]
+      operationId: getBooking
+      summary: Get one of my bookings; poll it after paying
+      responses:
+        '200':
+          description: The booking
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Booking'}
+        '400':
+          description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: Does not exist or belongs to someone else (BOOKING_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+  schemas:
+    Seat:
+      type: object
+      required: [seatId, label, type, price, available]
+      properties:
+        seatId: {type: string, format: uuid}
+        label: {type: string, example: A1}
+        type: {type: string, enum: [STANDARD, VIP, COUPLE]}
+        price: {type: integer, format: int64, example: 90000}
+        available: {type: boolean}
+    BookingRequest:
+      type: object
+      required: [showtimeId, seatIds]
+      properties:
+        showtimeId: {type: string, format: uuid}
+        seatIds:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    Booking:
+      type: object
+      required: [id, showtimeId, movieTitle, cinemaName, roomName, startsAt, status, totalAmount, ticketCode, expiresAt, createdAt, seats]
+      properties:
+        id: {type: string, format: uuid}
+        showtimeId: {type: string, format: uuid}
+        movieTitle: {type: string}
+        cinemaName: {type: string}
+        roomName: {type: string}
+        startsAt: {type: string, format: date-time}
+        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED]}
+        totalAmount: {type: integer, format: int64}
+        ticketCode: {type: [string, 'null'], description: Set once the booking is CONFIRMED., example: K7M2P9QXWA}
+        expiresAt: {type: string, format: date-time, description: Pay before this time.}
+        createdAt: {type: string, format: date-time}
+        seats:
+          type: array
+          items:
+            type: object
+            required: [seatId, label, type, price]
+            properties:
+              seatId: {type: string, format: uuid}
+              label: {type: string}
+              type: {type: string}
+              price: {type: integer, format: int64}

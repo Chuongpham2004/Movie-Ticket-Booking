@@ -1,0 +1,103 @@
+openapi: 3.1.0
+info:
+  title: Payment Service
+  version: 1.0.0
+  description: Simulated payments. No real money moves.
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Compose
+tags:
+  - name: Payments
+    description: One payment for each booking
+security:
+  - bearer: []
+paths:
+  /api/v1/payments/{bookingId}:
+    parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Payments]
+      operationId: getPayment
+      summary: Get the payment of my booking
+      responses:
+        '200':
+          description: The payment
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        '400':
+          description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: Belongs to someone else, or the booking was made moments ago; retry shortly (PAYMENT_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/payments/{bookingId}/confirm:
+    parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Payments]
+      operationId: confirmPayment
+      summary: Simulate paying. Safe to repeat; the booking is charged once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfirmRequest'}
+      responses:
+        '200':
+          description: The payment, unchanged when the same outcome was already recorded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Payment'}
+        '400':
+          description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: Belongs to someone else, or the booking was made moments ago; retry shortly (PAYMENT_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '409':
+          description: PAYMENT_EXPIRED, or already finished with another outcome (PAYMENT_CLOSED)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+  schemas:
+    ConfirmRequest:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [SUCCESS, FAILURE], description: Result to simulate.}
+    Payment:
+      type: object
+      required: [id, bookingId, userId, amount, status, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        bookingId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        amount: {type: integer, format: int64, example: 210000}
+        status: {type: string, enum: [PENDING, SUCCEEDED, FAILED, CANCELLED, REFUNDED]}
+        expiresAt: {type: string, format: date-time}

@@ -1,0 +1,24 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/showtimes/{{showtime_id}}/seats'
+order: 1000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // The saga runs in the background: ask again, at most 20 times.
+      const tries = Number(pm.collectionVariables.get('tries') || 0);
+      const ready = pm.response.code === 200;
+      if (!ready && tries < 20) {
+        pm.collectionVariables.set('tries', tries + 1);
+        setTimeout(() => {}, 500);
+        pm.execution.setNextRequest(pm.info.requestId);
+      } else {
+        pm.collectionVariables.set('tries', 0);
+        pm.test('returns 200', () => pm.response.to.have.status(200));
+        const seats = pm.response.json();
+        pm.test('every seat is free', () => pm.expect(seats.filter((s) => s.available)).to.have.lengthOf(18));
+        pm.collectionVariables.set('seat_1', seats[0].seatId);
+        pm.collectionVariables.set('seat_2', seats[10].seatId);
+        pm.collectionVariables.set('seat_3', seats[1].seatId);
+      }

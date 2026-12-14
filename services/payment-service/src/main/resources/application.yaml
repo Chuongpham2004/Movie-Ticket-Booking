@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    import: classpath:cinema-web.yaml,classpath:cinema-messaging.yaml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/payment}
+    username: ${DB_USERNAME:payment}
+    password: ${DB_PASSWORD:}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
