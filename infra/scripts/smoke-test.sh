@@ -3,12 +3,14 @@
 set -euo pipefail
 base="${1:?usage: smoke-test.sh BASE_URL}"
 failed=0
+# Extra curl options, for example -k before the server has a trusted certificate.
+read -ra options <<<"${CURL_OPTIONS:-}"
 
 expect() {
   local name="$1" want="$2" path="$3"
   shift 3
   local got
-  got="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$@" "$base$path" || true)"
+  got="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${options[@]}" "$@" "$base$path" || true)"
   if [[ "$got" == "$want" ]]; then
     echo "ok    $name"
   else
@@ -30,8 +32,9 @@ expect "writing needs a token" 401 /api/v1/movies -X POST -H 'Content-Type: appl
 expect "actuator is private" 404 /actuator/health
 expect "internal endpoints are private" 404 /internal/jwks
 
-if curl -sS -D - -o /dev/null --max-time 10 -H 'X-Correlation-ID: smoke-test-1' "$base/api/v1/genres" |
-  grep -qi '^x-correlation-id: smoke-test-1'; then
+headers="$(curl -sS -D - -o /dev/null --max-time 10 "${options[@]}" \
+  -H 'X-Correlation-ID: smoke-test-1' "$base/api/v1/genres" || true)"
+if [[ "${headers,,}" == *'x-correlation-id: smoke-test-1'* ]]; then
   echo "ok    correlation ID is returned"
 else
   echo "FAIL  correlation ID is returned"

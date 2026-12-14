@@ -2,8 +2,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # cd.yml runs the same checks for main.
+  workflow_call:
 
 permissions:
   contents: read
@@ -56,6 +56,10 @@ jobs:
           persist-credentials: false
       - name: Look for committed secrets
         run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - name: Lint workflows and scripts
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color=false -ignore SC2029
+          docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.11.0 infra/scripts/*.sh infra/certbot/*.sh infra/nginx/*.sh infra/postgres/*.sh
       - name: Lint OpenAPI contracts
         run: npx --yes @redocly/cli@2.92.0 lint contracts/openapi/*.yaml
 
@@ -90,6 +94,19 @@ jobs:
           npm install --global --prefix "$RUNNER_TEMP/npm" --no-fund --no-audit postman-cli@1.99.0
           export PATH="$RUNNER_TEMP/npm/bin:$PATH"
           bash infra/scripts/e2e-test.sh http://localhost:8080
+      - name: Save the tested images for deployment
+        if: github.event_name == 'push'
+        run: |
+          docker image ls --format '{{.Repository}}:{{.Tag}}' 'cinema/*' | xargs docker save | gzip -1 >images.tar.gz
+      - name: Keep the tested images
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - name: Show logs after a failure
         if: failure()
         run: docker compose logs --tail 200

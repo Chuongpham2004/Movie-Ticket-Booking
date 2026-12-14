@@ -1,0 +1,42 @@
+# Added on the server: docker compose -f compose.yaml -f compose.prod.yaml
+services:
+  nginx:
+    command: !override [sh, /etc/nginx/cinema/run-https.sh]
+    ports: !override ["80:8080", "443:8443"]
+    volumes: !override
+      - ../nginx:/etc/nginx/cinema:ro
+      - ../nginx/https:/etc/nginx/server:ro
+      - tls:/tls:ro
+      - acme-webroot:/webroot:ro
+    depends_on:
+      certbot: {condition: service_healthy}
+
+  # Gets and renews the Let's Encrypt certificate for the server's IP address.
+  certbot:
+    image: certbot/certbot:v5.11.0
+    restart: unless-stopped
+    init: true
+    entrypoint: [sh, /certbot/run.sh]
+    networks: [edge]
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?}
+      ACME_OPTIONS: ${ACME_OPTIONS:-}
+    volumes:
+      - ../certbot:/certbot:ro
+      - letsencrypt:/etc/letsencrypt
+      - acme-webroot:/webroot
+      - tls:/tls
+    mem_limit: 128m
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, test, -s, /tls/fullchain.pem]
+      interval: 5s
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  letsencrypt:
+  acme-webroot:
+  tls:

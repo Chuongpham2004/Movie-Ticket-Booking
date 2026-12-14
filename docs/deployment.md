@@ -1,0 +1,67 @@
+# Triển khai
+
+Merge vào `main` sẽ tự deploy lên VPS. Không cần thao tác tay.
+
+```mermaid
+flowchart LR
+    M[Merge vào main] --> CI[Test, quét, E2E]
+    CI --> P[Đẩy image lên GHCR]
+    P --> B[Backup database]
+    B --> D[Chạy bản mới]
+    D --> S{Smoke test}
+    S -- đạt --> L[Bản mới phục vụ]
+    S -- lỗi --> R[Quay về bản trước, workflow báo đỏ]
+```
+
+Image đưa lên VPS chính là image đã được quét và test trong CI, gắn tag `sha-<commit>`. VPS không build gì.
+
+## Chuẩn bị một lần
+
+**Trên VPS**, bằng tài khoản `deployer`: chạy `sudo bash server-setup.sh` (file nằm ở `infra/scripts/`). Script tạo 4 GB swap, đặt tham số kernel và lịch backup lúc 19:30 UTC hằng ngày.
+
+Cổng 22, 80 và 443 phải mở từ Internet. Cổng 80 cần cho việc cấp và gia hạn chứng chỉ.
+
+**Trên GitHub**, trong environment `production`:
+
+| Tên | Loại | Nội dung |
+|---|---|---|
+| `VPS_HOST` | Secret | Địa chỉ IPv4 của VPS |
+| `VPS_SSH_KEY` | Secret | Private key chỉ dùng cho CI |
+| `VPS_KNOWN_HOSTS` | Secret | Khóa của máy chủ, lấy bằng `ssh-keyscan` và đối chiếu trên VPS |
+| `VPS_USER`, `VPS_PORT` | Variable, không bắt buộc | Mặc định `deployer` và `22` |
+
+Tài khoản `deployer` thuộc nhóm `docker` nên có quyền tương đương root. Ai có key của CI là có toàn quyền trên VPS.
+
+## Rollback
+
+- **Tự động:** bản mới không khỏe hoặc không qua smoke test thì bản trước được bật lại.
+- **Bằng tay:** GitHub → Actions → Rollback → Run workflow. Để `previous`, hoặc nhập `sha-<commit>` của một trong năm bản gần nhất.
+
+Rollback không đổi lại cấu trúc database. Vì vậy mỗi migration phải để bản trước vẫn chạy được: thêm cột mới trước, và chỉ xóa cột cũ ở một bản sau.
+
+## HTTPS
+
+Chưa có tên miền nên chứng chỉ Let's Encrypt được cấp thẳng cho địa chỉ IP. Loại này chỉ có hạn khoảng sáu ngày; container `certbot` tự gia hạn và Nginx tự nạp chứng chỉ mới. Nếu VPS bị chặn cổng 80 quá vài ngày, chứng chỉ sẽ hết hạn.
+
+Cloudflare cần có tên miền, nên chỉ dùng được sau khi mua.
+
+## Trên VPS
+
+Mọi thứ nằm trong `~/cinema`: `.env` (mật khẩu, tự sinh), `infra/`, `releases/`, `backups/`.
+
+```bash
+cd ~/cinema
+alias dc='docker compose --env-file .env -f infra/compose/compose.yaml -f infra/compose/compose.prod.yaml'
+dc ps                        # trạng thái
+dc logs -f booking-service   # log
+cat releases/history.log     # lịch sử deploy
+bash infra/scripts/backup.sh # backup ngay
+```
+
+Backup hiện nằm cùng ổ đĩa với database. Nó cứu được khi xóa nhầm dữ liệu, không cứu được khi hỏng VPS.
+
+Mailpit và RabbitMQ chỉ mở trên `127.0.0.1` của VPS. Trong Bitvise, tạo mục C2S với cổng đích `8025` hoặc `15672` để xem.
+
+## Giới hạn
+
+Các service được cập nhật lần lượt. Mỗi service ngừng khoảng 10 giây khi đến lượt, vì chỉ có một bản chạy trên một VPS; các service khác vẫn phục vụ.
