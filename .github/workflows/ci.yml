@@ -80,11 +80,14 @@ jobs:
         run: bash infra/scripts/scan-images.sh
       - name: Start the system
         run: |
-          while IFS= read -r line; do echo "${line//change-me/$(openssl rand -hex 16)}"; done \
-            < infra/compose/.env.example > infra/compose/.env
+          bash infra/scripts/init-env.sh
           docker compose up -d --wait --wait-timeout 180
       - name: Smoke test
         run: bash infra/scripts/smoke-test.sh http://localhost:8080
+      - name: End-to-end test
+        run: |
+          npm install --global --no-fund --no-audit postman-cli@1.99.0
+          bash infra/scripts/e2e-test.sh http://localhost:8080
       - name: Show logs after a failure
         if: failure()
         run: docker compose logs --tail 200

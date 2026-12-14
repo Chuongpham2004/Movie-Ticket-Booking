@@ -1,0 +1,13 @@
+plugins {
+    id 'cinema.spring-service'
+}
+
+dependencies {
+    implementation project(':libs:messaging')
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker:2.4.0'
+    implementation 'io.github.resilience4j:resilience4j-retry:2.4.0'
+
+    testImplementation 'org.testcontainers:testcontainers-rabbitmq'
+    testImplementation 'com.networknt:json-schema-validator:3.0.9'
+}

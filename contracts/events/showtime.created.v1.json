@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "showtime.created v1",
+  "description": "Published by schedule-service when a showtime goes on sale. Carries every seat and its price, so booking-service needs no further calls.",
+  "type": "object",
+  "required": ["messageId", "type", "version", "occurredAt", "aggregateId", "payload"],
+  "properties": {
+    "messageId": {"type": "string", "format": "uuid"},
+    "type": {"const": "showtime.created"},
+    "version": {"const": 1},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "correlationId": {"type": ["string", "null"]},
+    "aggregateId": {"type": "string", "format": "uuid", "description": "The showtime ID."},
+    "payload": {
+      "type": "object",
+      "required": ["showtimeId", "movieId", "movieTitle", "cinemaId", "cinemaName", "roomId", "roomName", "startsAt", "endsAt", "seats"],
+      "properties": {
+        "showtimeId": {"type": "string", "format": "uuid"},
+        "movieId": {"type": "string", "format": "uuid"},
+        "movieTitle": {"type": "string"},
+        "cinemaId": {"type": "string", "format": "uuid"},
+        "cinemaName": {"type": "string"},
+        "roomId": {"type": "string", "format": "uuid"},
+        "roomName": {"type": "string"},
+        "startsAt": {"type": "string", "format": "date-time"},
+        "endsAt": {"type": "string", "format": "date-time"},
+        "seats": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["seatId", "row", "number", "type", "price"],
+            "properties": {
+              "seatId": {"type": "string", "format": "uuid"},
+              "row": {"type": "string"},
+              "number": {"type": "integer", "minimum": 1},
+              "type": {"enum": ["STANDARD", "VIP", "COUPLE"]},
+              "price": {"type": "integer", "minimum": 1, "description": "Vietnamese dong."}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -103,7 +103,11 @@ public class OutboxRelay {
 
   /** Waits 2, 4, 8... seconds, at most one minute. */
   private void postpone(Pending event, Exception cause) {
-    log.warn("Event {} ({}) not published, will retry", event.messageId(), event.type(), cause);
+    log.warn(
+        "Event {} ({}) not published, will retry: {}",
+        event.messageId(),
+        event.type(),
+        cause.toString());
     jdbc.sql(
             """
             UPDATE outbox_event

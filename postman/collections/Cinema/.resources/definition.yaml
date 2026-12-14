@@ -1,0 +1,8 @@
+$kind: collection
+name: Cinema
+description: End-to-end check of the public API. Requests run in order and pass data on.
+variables:
+  - key: base_url
+    value: 'http://localhost:8080'
+  - key: run_id
+    value: ''

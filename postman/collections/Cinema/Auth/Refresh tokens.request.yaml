@@ -1,0 +1,21 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/refresh'
+order: 3000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "{{refresh_token}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 200', () => pm.response.to.have.status(200));
+      pm.test('rotates the refresh token', () =>
+        pm.expect(pm.response.json().refreshToken).to.not.eql(pm.collectionVariables.get('refresh_token')));
+      pm.collectionVariables.set('user_token', pm.response.json().accessToken);

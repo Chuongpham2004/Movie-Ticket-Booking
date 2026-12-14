@@ -45,6 +45,43 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
 
+  identity-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/identity-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/identity
+      DB_USERNAME: identity
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  cinema-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/cinema-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/cinema
+      DB_USERNAME: cinema
+      DB_PASSWORD: ${CINEMA_DB_PASSWORD:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  schedule-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/schedule-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/schedule
+      DB_USERNAME: schedule
+      DB_PASSWORD: ${SCHEDULE_DB_PASSWORD:?}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped

@@ -1,0 +1,26 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/cinemas/{{cinema_id}}/rooms'
+order: 5000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "Room 1",
+      "rows": [
+        { "label": "A", "seats": 10, "type": "STANDARD" },
+        { "label": "B", "seats": 8, "type": "VIP" }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 201', () => pm.response.to.have.status(201));
+      pm.test('has every seat', () => pm.expect(pm.response.json().seats).to.have.lengthOf(18));
+      pm.collectionVariables.set('room_id', pm.response.json().id);

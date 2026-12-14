@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: identity-service
+  config:
+    import: classpath:cinema-web.yaml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/identity}
+    username: ${DB_USERNAME:identity}
+    password: ${DB_PASSWORD:}
+cinema:
+  security:
+    public-get: /internal/jwks
+    public-post: /api/v1/auth/**
+identity:
+  issuer: ${JWT_ISSUER:http://identity-service}
+  # RSA private key: PKCS#8 DER, base64 on one line.
+  private-key: ${JWT_PRIVATE_KEY:}
+  access-token-ttl: 15m
+  refresh-token-ttl: 7d
+  admin-email: ${ADMIN_EMAIL:}
+  admin-password: ${ADMIN_PASSWORD:}

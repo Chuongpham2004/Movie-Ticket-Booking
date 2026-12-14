@@ -1,0 +1,252 @@
+openapi: 3.1.0
+info:
+  title: Cinema Service
+  version: 1.0.0
+  description: Cinemas, rooms and seat maps. Reading is public; writing needs the ADMIN role.
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Compose
+tags:
+  - name: Cinemas
+    description: Cinema locations
+  - name: Rooms
+    description: Rooms and seat maps
+security:
+  - bearer: []
+paths:
+  /api/v1/cinemas:
+    get:
+      tags: [Cinemas]
+      operationId: listCinemas
+      summary: List cinemas by name
+      security: []
+      parameters:
+        - name: city
+          in: query
+          description: Exact city name, ignoring case.
+          schema: {type: string, example: Hà Nội}
+      responses:
+        '200':
+          description: Cinemas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Cinema'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+    post:
+      tags: [Cinemas]
+      operationId: createCinema
+      summary: Create a cinema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CinemaRequest'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cinema'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: The name is taken (CINEMA_NAME_TAKEN)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/cinemas/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Cinemas]
+      operationId: getCinema
+      summary: Get one cinema with its rooms
+      security: []
+      responses:
+        '200':
+          description: The cinema
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cinema'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404':
+          description: Cinema does not exist (CINEMA_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+    put:
+      tags: [Cinemas]
+      operationId: replaceCinema
+      summary: Replace the details of a cinema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CinemaRequest'}
+      responses:
+        '200':
+          description: The updated cinema
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cinema'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Cinema does not exist (CINEMA_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '409':
+          description: The name is taken (CINEMA_NAME_TAKEN)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/cinemas/{id}/rooms:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Rooms]
+      operationId: createRoom
+      summary: Create a room with its seat map, which cannot change afterwards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RoomRequest'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Cinema does not exist (CINEMA_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '409':
+          description: The cinema has a room of this name (ROOM_NAME_TAKEN)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '422':
+          description: A row label is repeated (DUPLICATE_ROW)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/rooms/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Rooms]
+      operationId: getRoom
+      summary: Get a room with its seat map
+      security: []
+      responses:
+        '200':
+          description: The room
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Room'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404':
+          description: Room does not exist (ROOM_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
+      content:
+        application/problem+json:
+          schema: {$ref: 'shared/problem.yaml'}
+    Unauthorized:
+      description: Missing or invalid token
+    Forbidden:
+      description: The ADMIN role is required
+    TooManyRequests:
+      description: Rate limit exceeded
+  schemas:
+    SeatType:
+      type: string
+      enum: [STANDARD, VIP, COUPLE]
+    CinemaRequest:
+      type: object
+      required: [name, address, city]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100, example: CGV Vincom Bà Triệu}
+        address: {type: string, minLength: 1, maxLength: 300}
+        city: {type: string, minLength: 1, maxLength: 100, example: Hà Nội}
+    Cinema:
+      type: object
+      required: [id, name, address, city, rooms]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        address: {type: string}
+        city: {type: string}
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [id, name, seatCount]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              seatCount: {type: integer}
+    RoomRequest:
+      type: object
+      required: [name, rows]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 50, example: Room 1}
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 26
+          items:
+            type: object
+            required: [label, seats, type]
+            properties:
+              label: {type: string, pattern: '^[A-Z]$', example: A}
+              seats: {type: integer, minimum: 1, maximum: 40, description: Seats are numbered from 1.}
+              type: {$ref: '#/components/schemas/SeatType'}
+    Room:
+      type: object
+      required: [id, name, cinemaId, cinemaName, seats]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        cinemaId: {type: string, format: uuid}
+        cinemaName: {type: string}
+        seats:
+          type: array
+          items:
+            type: object
+            required: [id, row, number, type]
+            properties:
+              id: {type: string, format: uuid}
+              row: {type: string}
+              number: {type: integer}
+              type: {$ref: '#/components/schemas/SeatType'}

@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/showtimes?movieId={{movie_id}}&date={{show_date}}'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 200', () => pm.response.to.have.status(200));
+      pm.test('lists the showtime once', () => {
+        pm.expect(pm.response.json()).to.have.lengthOf(1);
+        pm.expect(pm.response.json()[0].id).to.eql(pm.collectionVariables.get('showtime_id'));
+      });
