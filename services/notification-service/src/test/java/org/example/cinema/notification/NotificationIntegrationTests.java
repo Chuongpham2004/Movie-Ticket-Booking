@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -39,8 +40,16 @@ class NotificationIntegrationTests {
   @Autowired RabbitTemplate rabbit;
   @Autowired JdbcClient jdbc;
   @Autowired JsonMapper json;
+  @Autowired MeterRegistry metrics;
 
   private final UUID booking = UUID.randomUUID();
+
+  @Test
+  void countersExistBeforeTheFirstEmail() {
+    for (String result : List.of("sent", "retried", "failed")) {
+      assertThat(metrics.find("cinema.emails").tag("result", result).counter()).isNotNull();
+    }
+  }
 
   @Test
   void sendsOneTicketEmailEvenWhenTheEventIsRepeated() throws Exception {

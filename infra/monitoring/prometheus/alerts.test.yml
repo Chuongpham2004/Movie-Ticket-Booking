@@ -1,0 +1,62 @@
+# docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring/prometheus:/p" prom/prometheus:v3.17.0 test rules /p/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - {series: 'up{job="services",application="booking-service"}', values: "1x20 0x20"}
+      - {series: 'up{job="services",application="movie-service"}', values: "1x40"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 8m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: services, application: booking-service}
+            exp_annotations:
+              summary: booking-service không hoạt động
+              action: Xem log của container, rồi khởi động lại hoặc rollback.
+  - interval: 15s
+    input_series:
+      - {series: 'http_server_requests_seconds_count{application="a",status="200"}', values: "0+90x60"}
+      - {series: 'http_server_requests_seconds_count{application="a",status="500"}', values: "0+10x60"}
+      - {series: 'http_server_requests_seconds_count{application="b",status="200"}', values: "0+99x60"}
+      - {series: 'http_server_requests_seconds_count{application="b",status="500"}', values: "0+1x60"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: {severity: critical, application: a}
+            exp_annotations:
+              summary: "a: 10% request bị lỗi 5xx"
+              action: Tìm log mức ERROR của service này trên Kibana.
+  - interval: 1m
+    input_series:
+      # A busy outbox empties itself; a stuck one does not.
+      - {series: 'cinema_outbox_pending{application="busy"}', values: "5 0 7 0 5 0 7 0 5 0 7"}
+      - {series: 'cinema_outbox_pending{application="stuck"}', values: "3x10"}
+      - {series: 'rabbitmq_detailed_queue_messages_ready{queue="booking.events.dlq"}', values: "0x3 2x7"}
+      - {series: 'rabbitmq_detailed_queue_messages_ready{queue="booking.events"}', values: "9x10"}
+      # 1.5 days left at the start.
+      - {series: 'probe_ssl_earliest_cert_expiry{job="certificate"}', values: "129600x20"}
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: OutboxStuck
+        exp_alerts:
+          - exp_labels: {severity: warning, application: stuck}
+            exp_annotations:
+              summary: "stuck: 3 sự kiện chưa gửi được"
+              action: Kiểm tra RabbitMQ. Sự kiện vẫn còn trong database và sẽ tự gửi lại.
+      - eval_time: 8m
+        alertname: DeadLetters
+        exp_alerts:
+          - exp_labels: {severity: critical, queue: booking.events.dlq}
+            exp_annotations:
+              summary: 2 sự kiện không xử lý được trong booking.events.dlq
+              action: Một booking có thể đang dở dang. Xem log của service nhận, sửa lỗi rồi gửi lại sự kiện.
+      - eval_time: 15m
+        alertname: CertificateExpiring
+        exp_alerts:
+          - exp_labels: {severity: critical, job: certificate}
+            exp_annotations:
+              summary: Chứng chỉ HTTPS hết hạn sau 1d 11h 45m 0s
+              action: Việc tự gia hạn đang lỗi. Xem log của container certbot và kiểm tra cổng 80.

@@ -26,6 +26,10 @@ class PaymentService {
     this.payments = payments;
     this.outbox = outbox;
     this.metrics = metrics;
+    // Prometheus cannot see the first event of a counter that did not exist before it.
+    for (Payment.Status status : Payment.Status.values()) {
+      count(status, 0);
+    }
   }
 
   record PaymentEvent(UUID bookingId, UUID paymentId, long amount) {}
@@ -87,13 +91,17 @@ class PaymentService {
           payment.bookingId(),
           new PaymentEvent(payment.bookingId(), payment.id(), payment.amount()));
     }
-    metrics
-        .counter("cinema.payments", "status", status.name().toLowerCase(Locale.ROOT))
-        .increment();
+    count(status, 1);
     log.info("Payment for booking {} is {}", payment.bookingId(), status);
   }
 
   private static ApiException notFound() {
     return ApiException.notFound("PAYMENT_NOT_FOUND", "Payment does not exist");
+  }
+
+  private void count(Payment.Status status, int amount) {
+    metrics
+        .counter("cinema.payments", "status", status.name().toLowerCase(Locale.ROOT))
+        .increment(amount);
   }
 }

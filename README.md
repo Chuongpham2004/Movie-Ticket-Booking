@@ -9,7 +9,7 @@ Hệ thống đặt vé xem phim theo kiến trúc microservices: Java 21, Sprin
 | Build, thư viện chung, Compose, CI | Có |
 | Bảy service và saga đặt vé | Có |
 | Tự động deploy, HTTPS, backup, rollback | Có, xem [docs/deployment.md](docs/deployment.md) |
-| Prometheus, Grafana, EFK | Chưa làm |
+| Prometheus, Grafana, cảnh báo, EFK | Có, xem [docs/observability.md](docs/observability.md) |
 
 ## Chạy trên máy
 

@@ -1,6 +1,7 @@
 package org.example.cinema.notification;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +43,11 @@ class EmailSender {
     this.transaction = new TransactionTemplate(transactions);
     this.metrics = metrics;
     this.from = from;
+    // Prometheus cannot see the first event of a counter that did not exist before it, and the
+    // first failed email must already raise an alert.
+    for (String result : List.of("sent", "retried", "failed")) {
+      metrics.counter("cinema.emails", "result", result);
+    }
   }
 
   record Pending(

@@ -1,0 +1,64 @@
+service:
+  flush: 2
+  log_level: warn
+  storage.path: /state/buffer
+
+parsers:
+  - name: docker_line
+    format: json
+    time_key: time
+    time_format: "%Y-%m-%dT%H:%M:%S.%LZ"
+  - name: json_message
+    format: json
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: docker
+      path: /var/lib/docker/containers/*/*-json.log
+      parser: docker_line
+      db: /state/tail.db
+      read_from_head: true
+      skip_long_lines: true
+      refresh_interval: 5
+      mem_buf_limit: 8M
+      storage.type: filesystem
+
+  filters:
+    # Only our containers: compose.yaml tells Docker to add the service name to their log lines.
+    - name: grep
+      match: docker
+      regex: $attrs['com.docker.compose.service'] .
+    - name: nest
+      match: docker
+      operation: lift
+      nested_under: attrs
+    - name: modify
+      match: docker
+      rename:
+        - com.docker.compose.service compose_service
+        - log raw
+      remove: stream
+    - name: parser
+      match: docker
+      key_name: raw
+      parser: json_message
+      reserve_data: true
+    # Lines that are not JSON, from PostgreSQL and RabbitMQ. Docker's time replaces the entry's own.
+    - name: modify
+      match: docker
+      rename: raw message
+      remove: "@timestamp"
+
+  outputs:
+    - name: es
+      match: docker
+      host: elasticsearch
+      index: logs-cinema-default
+      write_operation: create
+      suppress_type_name: true
+      time_key: "@timestamp"
+      time_key_nanos: true
+      trace_error: true
+      retry_limit: no_limits
+      storage.total_limit_size: 200M
