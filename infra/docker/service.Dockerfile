@@ -18,6 +18,7 @@ USER 10001
 EXPOSE 8080
 # Sized for the 320 MB container limit in compose.yaml.
 ENV JAVA_TOOL_OPTIONS="-Xmx160m -XX:+UseSerialGC -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError"
-HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
+# The long start period is for small servers; a service is healthy as soon as one check passes.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=180s --start-interval=2s --retries=3 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

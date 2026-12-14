@@ -5,8 +5,15 @@ cd "$(dirname "$0")/../.."
 prefix="${IMAGE_PREFIX:-cinema}"
 tag="${IMAGE_TAG:-local}"
 
+# Links the packages to the repository on GitHub.
+labels=()
+if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
+  labels=(--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+    --label "org.opencontainers.image.revision=$GITHUB_SHA")
+fi
+
 for jar in services/*/build/libs/app.jar; do
   service="$(echo "$jar" | cut -d/ -f2)"
   echo "Building $prefix/$service:$tag"
-  docker build -q -f infra/docker/service.Dockerfile --build-arg "SERVICE=$service" -t "$prefix/$service:$tag" .
+  docker build -q -f infra/docker/service.Dockerfile --build-arg "SERVICE=$service" "${labels[@]}" -t "$prefix/$service:$tag" .
 done

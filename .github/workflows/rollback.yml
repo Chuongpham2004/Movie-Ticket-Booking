@@ -1,0 +1,47 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release to run, as sha-<commit>, or "previous"
+        default: previous
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Run an earlier release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER || 'deployer' }}
+          PORT: ${{ vars.VPS_PORT || '22' }}
+        run: bash infra/scripts/ci-ssh.sh
+      - name: Switch release
+        env:
+          TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          [[ "$RELEASE" =~ ^(previous|sha-[0-9a-f]{40})$ ]] || { echo "Not a release name"; exit 1; }
+          echo "$TOKEN" | ssh vps "REGISTRY_USER=$GITHUB_ACTOR bash cinema/deploy.sh $RELEASE"
+      - name: Check the public address and its certificate
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: bash infra/scripts/check-public.sh "$HOST"

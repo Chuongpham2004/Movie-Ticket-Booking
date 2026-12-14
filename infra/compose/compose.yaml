@@ -24,8 +24,11 @@ services:
     restart: unless-stopped
     networks: [edge, internal]
     ports: ["${HTTP_PORT:-80}:8080"]
+    command: [nginx, -c, /etc/nginx/cinema/nginx.conf, -g, "daemon off;"]
+    # Folders, not single files: a replaced file would stay invisible until a restart.
     volumes:
-      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx:/etc/nginx/cinema:ro
+      - ../nginx/http:/etc/nginx/server:ro
     mem_limit: 32m
     security_opt: ["no-new-privileges:true"]
     healthcheck:
@@ -160,7 +163,7 @@ services:
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+      - ../postgres:/docker-entrypoint-initdb.d:ro
     mem_limit: 320m
     healthcheck:
       # Over TCP: the temporary server used during first-time setup only listens on a socket.
@@ -185,9 +188,10 @@ services:
       - rabbitmq-data:/var/lib/rabbitmq
     mem_limit: 256m
     healthcheck:
-      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
-      interval: 15s
-      timeout: 10s
+      # rabbitmq-diagnostics starts a whole Erlang VM, which times out on a busy small server.
+      test: [CMD, nc, -z, 127.0.0.1, "5672"]
+      interval: 10s
+      timeout: 5s
       start_period: 30s
       retries: 5
     logging: *logging
