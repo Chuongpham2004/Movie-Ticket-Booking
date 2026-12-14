@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Checks a running system through its public entry point: smoke-test.sh http://localhost:8080
+set -euo pipefail
+base="${1:?usage: smoke-test.sh BASE_URL}"
+failed=0
+
+expect() {
+  local name="$1" want="$2" path="$3"
+  shift 3
+  local got
+  got="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$@" "$base$path" || true)"
+  if [[ "$got" == "$want" ]]; then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name: expected $want, got ${got:-no response}"
+    failed=1
+  fi
+}
+
+expect "gateway is up" 200 /healthz
+expect "movies are public" 200 /api/v1/movies
+expect "genres are public" 200 /api/v1/genres
+expect "writing needs a token" 401 /api/v1/movies -X POST -H 'Content-Type: application/json' -d '{}'
+expect "actuator is private" 404 /actuator/health
+
+if curl -sS -D - -o /dev/null --max-time 10 -H 'X-Correlation-ID: smoke-test-1' "$base/api/v1/genres" |
+  grep -qi '^x-correlation-id: smoke-test-1'; then
+  echo "ok    correlation ID is returned"
+else
+  echo "FAIL  correlation ID is returned"
+  failed=1
+fi
+
+exit "$failed"

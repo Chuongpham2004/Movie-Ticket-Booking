@@ -1,0 +1,8 @@
+plugins {
+    id 'groovy-gradle-plugin'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-gradle-plugin:4.2.0'
+    implementation 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'
+}

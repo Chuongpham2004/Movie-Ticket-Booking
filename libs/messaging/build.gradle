@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+    id 'cinema.java-conventions'
+}
+
+dependencies {
+    api platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    api 'org.springframework.boot:spring-boot-starter-rabbitmq'
+    api 'org.springframework.boot:spring-boot-starter-jdbc'
+    api 'org.springframework.boot:spring-boot-starter-jackson'
+    implementation 'io.micrometer:micrometer-core'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-flyway'
+    testImplementation 'org.testcontainers:testcontainers-rabbitmq'
+    testRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
+    testRuntimeOnly 'org.postgresql:postgresql'
+}

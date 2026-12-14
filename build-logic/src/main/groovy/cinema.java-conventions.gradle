@@ -1,0 +1,88 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'com.diffplug.spotless'
+}
+
+group = 'org.example.cinema'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+dependencies {
+    implementation platform(SpringBootPlugin.BOM_COORDINATES)
+    annotationProcessor platform(SpringBootPlugin.BOM_COORDINATES)
+    testImplementation platform(SpringBootPlugin.BOM_COORDINATES)
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-parameters', '-Xlint:all,-processing,-serial,-try', '-Werror'])
+}
+
+// Tests tagged "integration" need Docker; everything else stays fast and runs anywhere.
+tasks.named('test') {
+    useJUnitPlatform { excludeTags 'integration' }
+}
+
+def integrationTest = tasks.register('integrationTest', Test) {
+    description = 'Runs tests tagged "integration" (requires Docker).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'integration' }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.withType(Test).configureEach {
+    failOnNoDiscoveredTests = false
+    testLogging {
+        events 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
+}
+
+def coverageData = fileTree(layout.buildDirectory.dir('jacoco')) { include '*.exec' }
+
+tasks.named('jacocoTestReport') {
+    dependsOn tasks.named('test'), integrationTest
+    executionData.setFrom(coverageData)
+    reports { xml.required = true }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn tasks.named('jacocoTestReport')
+    executionData.setFrom(coverageData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.75
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn integrationTest, tasks.named('jacocoTestCoverageVerification')
+}
+
+spotless {
+    lineEndings = com.diffplug.spotless.LineEnding.UNIX
+    java {
+        googleJavaFormat('2.0.0')
+        removeUnusedImports()
+    }
+}

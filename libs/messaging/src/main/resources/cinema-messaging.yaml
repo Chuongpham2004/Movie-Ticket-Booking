@@ -1,0 +1,19 @@
+# Shared by every service that uses messaging, through spring.config.import.
+spring:
+  flyway:
+    locations: classpath:db/messaging,classpath:db/migration
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 10
+        # After the retries below, the message goes to the dead-letter queue.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 500ms
+          multiplier: 3
+          max-interval: 10s

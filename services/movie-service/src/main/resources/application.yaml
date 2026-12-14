@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: movie-service
+  config:
+    import: classpath:cinema-web.yaml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/movie}
+    username: ${DB_USERNAME:movie}
+    password: ${DB_PASSWORD:}
+cinema:
+  security:
+    public-get: /api/v1/movies/**,/api/v1/genres/**

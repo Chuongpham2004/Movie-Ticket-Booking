@@ -1,0 +1,105 @@
+name: cinema
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  mem_limit: 320m
+  cpus: 1.0
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  stop_grace_period: 30s
+  logging: *logging
+
+services:
+  nginx:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    restart: unless-stopped
+    networks: [edge, internal]
+    ports: ["${HTTP_PORT:-80}:8080"]
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    mem_limit: 32m
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    logging: *logging
+
+  movie-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/movie-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/movie
+      DB_USERNAME: movie
+      DB_PASSWORD: ${MOVIE_DB_PASSWORD:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [internal]
+    command: [postgres, -c, shared_buffers=64MB, -c, max_connections=60, -c, work_mem=2MB]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      MOVIE_DB_PASSWORD: ${MOVIE_DB_PASSWORD:?}
+      CINEMA_DB_PASSWORD: ${CINEMA_DB_PASSWORD:?}
+      SCHEDULE_DB_PASSWORD: ${SCHEDULE_DB_PASSWORD:?}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    mem_limit: 320m
+    healthcheck:
+      # Over TCP: the temporary server used during first-time setup only listens on a socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    # Fixed name: RabbitMQ stores its data under the node's host name.
+    hostname: rabbitmq
+    networks: [internal, admin]
+    # Management UI on the host's loopback only; reach it on the VPS through an SSH tunnel.
+    ports: ["127.0.0.1:15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    logging: *logging
+
+networks:
+  edge:
+  admin:
+  # No route to the Internet, and nothing here is reachable from outside the host.
+  internal:
+    internal: true
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

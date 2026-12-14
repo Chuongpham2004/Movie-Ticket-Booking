@@ -1,0 +1,24 @@
+plugins {
+    id 'cinema.java-conventions'
+    id 'org.springframework.boot'
+}
+
+dependencies {
+    implementation project(':libs:web')
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+}
+
+// One fixed name so the shared Dockerfile can copy it for every service.
+tasks.named('bootJar') {
+    archiveFileName = 'app.jar'
+}
+
+tasks.named('jar') {
+    enabled = false
+}

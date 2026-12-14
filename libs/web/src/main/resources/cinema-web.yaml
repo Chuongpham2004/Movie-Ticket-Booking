@@ -1,0 +1,44 @@
+# Shared by every service through spring.config.import.
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 50
+spring:
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER:http://identity-service}
+          # Set explicitly so services start even while identity-service is down.
+          jwk-set-uri: ${JWT_JWKS_URI:http://identity-service:8080/internal/jwks}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+logging:
+  structured:
+    format:
+      console: ecs
