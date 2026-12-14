@@ -128,7 +128,7 @@ components:
       description: Invalid request
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema: {$ref: 'shared/problem.yaml'}
     Unauthorized:
       description: Missing or invalid token
     Forbidden:
@@ -137,12 +137,12 @@ components:
       description: Movie does not exist (MOVIE_NOT_FOUND)
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema: {$ref: 'shared/problem.yaml'}
     UnknownGenre:
       description: A genre code does not exist (UNKNOWN_GENRE)
       content:
         application/problem+json:
-          schema: {$ref: '#/components/schemas/Problem'}
+          schema: {$ref: 'shared/problem.yaml'}
   schemas:
     MovieStatus:
       type: string
@@ -196,24 +196,3 @@ components:
       properties:
         code: {type: string, example: ACTION}
         name: {type: string, example: Hành động}
-    Problem:
-      type: object
-      required: [status, code]
-      properties:
-        type: {type: string}
-        title: {type: string}
-        status: {type: integer}
-        detail: {type: string}
-        instance: {type: string}
-        code:
-          type: string
-          description: Stable identifier for programs to check.
-          example: VALIDATION_FAILED
-        correlationId: {type: string}
-        errors:
-          type: array
-          items:
-            type: object
-            properties:
-              field: {type: string}
-              message: {type: string}

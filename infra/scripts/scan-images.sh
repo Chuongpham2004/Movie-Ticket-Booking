@@ -2,6 +2,8 @@
 # Fails when an image has a HIGH or CRITICAL vulnerability that already has a fix.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Stops Git Bash on Windows from rewriting the paths inside the container.
+export MSYS_NO_PATHCONV=1
 prefix="${IMAGE_PREFIX:-cinema}"
 tag="${IMAGE_TAG:-local}"
 trivy="aquasec/trivy:${TRIVY_VERSION:-0.77.0}"

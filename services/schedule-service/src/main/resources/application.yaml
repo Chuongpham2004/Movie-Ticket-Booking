@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: schedule-service
+  config:
+    import: classpath:cinema-web.yaml,classpath:cinema-messaging.yaml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/schedule}
+    username: ${DB_USERNAME:schedule}
+    password: ${DB_PASSWORD:}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+cinema:
+  security:
+    public-get: /api/v1/showtimes/**
+schedule:
+  movie-service-url: ${MOVIE_SERVICE_URL:http://movie-service:8080}
+  cinema-service-url: ${CINEMA_SERVICE_URL:http://cinema-service:8080}
+  cleaning-time: 15m
+  time-zone: Asia/Ho_Chi_Minh

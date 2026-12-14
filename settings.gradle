@@ -17,4 +17,7 @@ rootProject.name = 'movie-ticket-booking'
 
 include 'libs:web'
 include 'libs:messaging'
+include 'services:identity-service'
 include 'services:movie-service'
+include 'services:cinema-service'
+include 'services:schedule-service'

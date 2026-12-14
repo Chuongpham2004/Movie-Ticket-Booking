@@ -1,0 +1,23 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/cinemas'
+order: 4000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+body:
+  type: json
+  content: |-
+    {
+      "name": "E2E Cinema {{run_id}}",
+      "address": "1 Main Street",
+      "city": "Hanoi"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('cinema_id', pm.response.json().id);

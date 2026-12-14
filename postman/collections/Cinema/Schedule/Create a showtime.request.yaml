@@ -1,0 +1,36 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/showtimes'
+order: 1000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+body:
+  type: json
+  content: |-
+    {
+      "movieId": "{{movie_id}}",
+      "roomId": "{{room_id}}",
+      "startsAt": "{{starts_at}}",
+      "prices": { "STANDARD": 90000, "VIP": 120000 }
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Tomorrow at 19:00 and 20:00 in Vietnam.
+      const day = new Date(Date.now() + (24 + 7) * 3600 * 1000).toISOString().slice(0, 10);
+      pm.collectionVariables.set('show_date', day);
+      pm.collectionVariables.set('starts_at', `${day}T12:00:00Z`);
+      pm.collectionVariables.set('overlapping_start', `${day}T13:00:00Z`);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 201', () => pm.response.to.have.status(201));
+      pm.test('copies the movie and cinema names', () => {
+        pm.expect(pm.response.json().movieTitle).to.eql(`E2E ${pm.collectionVariables.get('run_id')}`);
+        pm.expect(pm.response.json().roomName).to.eql('Room 1');
+      });
+      pm.collectionVariables.set('showtime_id', pm.response.json().id);

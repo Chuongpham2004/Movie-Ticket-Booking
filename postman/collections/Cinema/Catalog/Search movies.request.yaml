@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies?title={{run_id}}&genre=DRAMA'
+order: 3000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 200', () => pm.response.to.have.status(200));
+      pm.test('finds the new movie', () => {
+        pm.expect(pm.response.json().total).to.eql(1);
+        pm.expect(pm.response.json().items[0].id).to.eql(pm.collectionVariables.get('movie_id'));
+      });

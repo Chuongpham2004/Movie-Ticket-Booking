@@ -20,8 +20,13 @@ expect() {
 expect "gateway is up" 200 /healthz
 expect "movies are public" 200 /api/v1/movies
 expect "genres are public" 200 /api/v1/genres
+expect "cinemas are public" 200 /api/v1/cinemas
+expect "showtimes are public" 200 /api/v1/showtimes
+expect "sign-in is reachable" 400 /api/v1/auth/login -X POST -H 'Content-Type: application/json' -d '{}'
+expect "profile needs a token" 401 /api/v1/users/me
 expect "writing needs a token" 401 /api/v1/movies -X POST -H 'Content-Type: application/json' -d '{}'
 expect "actuator is private" 404 /actuator/health
+expect "internal endpoints are private" 404 /internal/jwks
 
 if curl -sS -D - -o /dev/null --max-time 10 -H 'X-Correlation-ID: smoke-test-1' "$base/api/v1/genres" |
   grep -qi '^x-correlation-id: smoke-test-1'; then

@@ -1,0 +1,21 @@
+# Error body returned by every service (RFC 9457 with extra fields).
+type: object
+required: [status, code]
+properties:
+  type: {type: string}
+  title: {type: string}
+  status: {type: integer}
+  detail: {type: string}
+  instance: {type: string}
+  code:
+    type: string
+    description: Stable identifier for programs to check.
+    example: VALIDATION_FAILED
+  correlationId: {type: string}
+  errors:
+    type: array
+    items:
+      type: object
+      properties:
+        field: {type: string}
+        message: {type: string}
