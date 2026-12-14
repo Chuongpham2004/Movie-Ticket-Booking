@@ -1,0 +1,9 @@
+plugins {
+    id 'cinema.spring-service'
+}
+
+dependencies {
+    implementation project(':libs:messaging')
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    testImplementation testFixtures(project(':libs:messaging'))
+}

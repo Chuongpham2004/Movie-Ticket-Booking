@@ -9,23 +9,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.example.cinema.messaging.EventContracts;
 import org.example.cinema.messaging.EventTopology;
+import org.example.cinema.messaging.MessagingContainers;
 import org.example.cinema.web.CorrelationId;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,9 +33,9 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -46,8 +43,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 @Tag("integration")
 @SpringBootTest(properties = "cinema.outbox.poll-interval=100ms")
@@ -64,19 +59,8 @@ class ScheduleApiIntegrationTests {
   private static final HttpServer upstream = startUpstream();
 
   @TestConfiguration
-  static class Containers {
-    @Bean
-    @ServiceConnection
-    PostgreSQLContainer postgres() {
-      return new PostgreSQLContainer("postgres:17-alpine");
-    }
-
-    @Bean
-    @ServiceConnection
-    RabbitMQContainer rabbitmq() {
-      return new RabbitMQContainer("rabbitmq:4-management-alpine");
-    }
-
+  @Import(MessagingContainers.class)
+  static class Configuration {
     @Bean
     Declarables bookingQueue() {
       return EventTopology.queue("test.booking", ShowtimeCreated.TYPE);
@@ -117,12 +101,7 @@ class ScheduleApiIntegrationTests {
     var message = rabbit.receive("test.booking", 10_000);
     assertThat(message).isNotNull();
     String event = new String(message.getBody(), StandardCharsets.UTF_8);
-    String contract = Files.readString(Path.of("../../contracts/events/showtime.created.v1.json"));
-    var errors =
-        SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(contract)
-            .validate(event, InputFormat.JSON);
-    assertThat(errors).isEmpty();
+    EventContracts.assertValid(ShowtimeCreated.TYPE, event);
     assertThat(event).contains("\"price\":120000", "\"correlationId\":\"schedule-test\"");
     assertThat(lastCorrelationId).isEqualTo("schedule-test");
   }

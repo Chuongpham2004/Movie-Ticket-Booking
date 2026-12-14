@@ -7,8 +7,7 @@ Hệ thống đặt vé xem phim theo kiến trúc microservices: Java 21, Sprin
 | Phần | Tình trạng |
 |---|---|
 | Build, thư viện chung, Compose, CI | Có |
-| identity, movie, cinema, schedule | Có |
-| booking, payment, notification (saga) | Chưa làm |
+| Bảy service và saga đặt vé | Có |
 | CD, rollback | Chưa làm |
 | Prometheus, Grafana, EFK | Chưa làm |
 
@@ -26,6 +25,7 @@ bash infra/scripts/smoke-test.sh http://localhost:8080
 
 - API: <http://localhost:8080/api/v1/movies>
 - Tài khoản quản trị: `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `infra/compose/.env`
+- Email vé (Mailpit, không gửi ra ngoài): <http://localhost:8025>
 - RabbitMQ: <http://localhost:15672>, tài khoản trong `.env`
 - Dừng: `docker compose -f infra/compose/compose.yaml down` (thêm `-v` sẽ **xóa dữ liệu**)
 
@@ -38,7 +38,12 @@ Mật khẩu database chỉ được đọc khi tạo volume lần đầu. Đổ
 | identity | `/api/v1/auth`, `/api/v1/users/me` | Đăng ký, đăng nhập, JWT RS256, refresh token dùng một lần |
 | movie | `/api/v1/movies`, `/api/v1/genres` | Phim và thể loại |
 | cinema | `/api/v1/cinemas`, `/api/v1/rooms` | Rạp, phòng, sơ đồ ghế |
-| schedule | `/api/v1/showtimes` | Suất chiếu, giá vé; phát sự kiện `showtime.created` |
+| schedule | `/api/v1/showtimes` | Suất chiếu, giá vé |
+| booking | `/api/v1/bookings`, `/api/v1/showtimes/{id}/seats` | Giữ ghế, xác nhận, điều phối saga |
+| payment | `/api/v1/payments` | Thanh toán mô phỏng, hoàn tiền |
+| notification | Không có API | Gửi email vé |
+
+Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md).
 
 Client luôn đi qua Nginx. Mỗi service tự kiểm tra JWT bằng khóa công khai của identity.
 
@@ -64,6 +69,7 @@ Chọn **monorepo** vì dự án nhỏ, hợp đồng và hạ tầng thay đổ
 | `./gradlew integrationTest` | Test với PostgreSQL và RabbitMQ thật (Testcontainers) |
 | `./gradlew spotlessApply` | Tự sửa định dạng code |
 | `bash infra/scripts/e2e-test.sh http://localhost:8080` | Chạy Postman collection; có tạo dữ liệu, không dùng cho production |
+| `python infra/scripts/resilience-test.py` | Làm hỏng từng service giữa lúc đặt vé; chỉ dùng trên máy |
 | `bash infra/scripts/scan-images.sh` | Quét lỗ hổng image bằng Trivy |
 
 ## Quy trình đóng góp

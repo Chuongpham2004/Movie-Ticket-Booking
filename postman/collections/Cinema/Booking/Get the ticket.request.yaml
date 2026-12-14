@@ -1,0 +1,24 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/bookings/{{booking_id}}'
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{user_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // The saga runs in the background: ask again, at most 20 times.
+      const tries = Number(pm.collectionVariables.get('tries') || 0);
+      const ready = pm.response.json().status !== 'PENDING_PAYMENT';
+      if (!ready && tries < 20) {
+        pm.collectionVariables.set('tries', tries + 1);
+        setTimeout(() => {}, 500);
+        pm.execution.setNextRequest(pm.info.requestId);
+      } else {
+        pm.collectionVariables.set('tries', 0);
+        pm.test('returns 200', () => pm.response.to.have.status(200));
+        pm.test('is confirmed', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));
+        pm.test('has a ticket code', () => pm.expect(pm.response.json().ticketCode).to.match(/^[2-9A-Z]{10}$/));
+      }

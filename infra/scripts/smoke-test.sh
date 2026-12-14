@@ -23,6 +23,8 @@ expect "genres are public" 200 /api/v1/genres
 expect "cinemas are public" 200 /api/v1/cinemas
 expect "showtimes are public" 200 /api/v1/showtimes
 expect "sign-in is reachable" 400 /api/v1/auth/login -X POST -H 'Content-Type: application/json' -d '{}'
+expect "bookings need a token" 401 /api/v1/bookings
+expect "payments need a token" 401 /api/v1/payments/00000000-0000-0000-0000-000000000000
 expect "profile needs a token" 401 /api/v1/users/me
 expect "writing needs a token" 401 /api/v1/movies -X POST -H 'Content-Type: application/json' -d '{}'
 expect "actuator is private" 404 /actuator/health

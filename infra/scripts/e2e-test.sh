@@ -11,3 +11,14 @@ postman collection run "postman/collections/Cinema" \
   --env-var "base_url=$base" \
   --env-var "admin_email=$(setting ADMIN_EMAIL)" \
   --env-var "admin_password=$(setting ADMIN_PASSWORD)"
+
+# The ticket email is sent in the background; Mailpit only exists in the demo setup.
+for _ in $(seq 1 15); do
+  if curl -fsS "http://127.0.0.1:8025/api/v1/messages?limit=1" | grep -q '"Subject":"Vé xem phim của bạn: E2E '; then
+    echo "ok    ticket email arrived"
+    exit 0
+  fi
+  sleep 1
+done
+echo "FAIL  ticket email did not arrive"
+exit 1

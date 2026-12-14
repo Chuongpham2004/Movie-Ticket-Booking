@@ -82,6 +82,68 @@ services:
       postgres: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
 
+  booking-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/booking-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/booking
+      DB_USERNAME: booking
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:?}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      BOOKING_HOLD_DURATION: ${BOOKING_HOLD_DURATION:-5m}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+  payment-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/payment-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/payment
+      DB_USERNAME: payment
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+  notification-service:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/notification-service:${IMAGE_TAG:?}
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/notification
+      DB_USERNAME: notification
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-ve@example.com}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+  # Catches every email for demos; nothing is delivered. Inbox on the host's loopback only.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    networks: [internal, admin]
+    ports: ["127.0.0.1:8025:8025"]
+    environment:
+      MP_MAX_MESSAGES: "500"
+    mem_limit: 32m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped

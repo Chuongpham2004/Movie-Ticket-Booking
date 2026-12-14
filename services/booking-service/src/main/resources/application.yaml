@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: booking-service
+  config:
+    import: classpath:cinema-web.yaml,classpath:cinema-messaging.yaml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/booking}
+    username: ${DB_USERNAME:booking}
+    password: ${DB_PASSWORD:}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+cinema:
+  security:
+    public-get: /api/v1/showtimes/*/seats
+booking:
+  hold-duration: ${BOOKING_HOLD_DURATION:5m}
+  expiry-check-interval: 2s

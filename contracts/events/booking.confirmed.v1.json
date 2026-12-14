@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "booking.confirmed v1",
+  "description": "The saga finished: seats are sold. Published by booking-service with everything the ticket email needs.",
+  "type": "object",
+  "required": [
+    "messageId",
+    "type",
+    "version",
+    "occurredAt",
+    "aggregateId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "booking.confirmed"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The booking ID."
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bookingId",
+        "email",
+        "ticketCode",
+        "movieTitle",
+        "cinemaName",
+        "roomName",
+        "startsAt",
+        "seats",
+        "totalAmount"
+      ],
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "ticketCode": {
+          "type": "string"
+        },
+        "movieTitle": {
+          "type": "string"
+        },
+        "cinemaName": {
+          "type": "string"
+        },
+        "roomName": {
+          "type": "string"
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "seats": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "totalAmount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Vietnamese dong."
+        }
+      }
+    }
+  }
+}

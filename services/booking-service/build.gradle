@@ -1,0 +1,8 @@
+plugins {
+    id 'cinema.spring-service'
+}
+
+dependencies {
+    implementation project(':libs:messaging')
+    testImplementation testFixtures(project(':libs:messaging'))
+}
