@@ -86,7 +86,9 @@ jobs:
         run: bash infra/scripts/smoke-test.sh http://localhost:8080
       - name: End-to-end test
         run: |
-          npm install --global --no-fund --no-audit postman-cli@1.99.0
+          # The runner's default global folder is not writable.
+          npm install --global --prefix "$RUNNER_TEMP/npm" --no-fund --no-audit postman-cli@1.99.0
+          export PATH="$RUNNER_TEMP/npm/bin:$PATH"
           bash infra/scripts/e2e-test.sh http://localhost:8080
       - name: Show logs after a failure
         if: failure()
