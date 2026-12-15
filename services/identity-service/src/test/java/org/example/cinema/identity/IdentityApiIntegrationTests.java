@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.security.KeyPairGenerator;
 import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
@@ -152,6 +153,50 @@ class IdentityApiIntegrationTests {
         .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
         .andExpect(jsonPath("$.keys[0].n").exists())
         .andExpect(jsonPath("$.keys[0].d").doesNotExist());
+  }
+
+  @Test
+  void anAdministratorGetsACookieThatOpensMonitoring() throws Exception {
+    var response =
+        mvc.perform(
+                post("/api/v1/users/me/monitoring-session")
+                    .header(
+                        HttpHeaders.AUTHORIZATION,
+                        bearer(login("admin@example.com", "admin-password")))
+                    .header("X-Forwarded-Proto", "https"))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse();
+    String cookie = response.getHeader(HttpHeaders.SET_COOKIE);
+    assertThat(cookie)
+        .contains("Path=/grafana/", "HttpOnly", "Secure", "SameSite=Strict", "Max-Age=");
+    String value = cookie.substring(cookie.indexOf('=') + 1, cookie.indexOf(';'));
+
+    access(value).andExpect(status().isNoContent());
+    int middle = value.length() - 20;
+    char changed = value.charAt(middle) == 'A' ? 'B' : 'A';
+    String forged = value.substring(0, middle) + changed + value.substring(middle + 1);
+    access(forged).andExpect(status().isUnauthorized());
+    mvc.perform(get("/internal/monitoring-access")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void aCustomerCannotOpenMonitoring() throws Exception {
+    JsonNode tokens = login("an@example.com", "secret-password");
+    mvc.perform(
+            post("/api/v1/users/me/monitoring-session")
+                .header(HttpHeaders.AUTHORIZATION, bearer(tokens)))
+        .andExpect(status().isForbidden());
+    access(tokens.get("accessToken").asString()).andExpect(status().isUnauthorized());
+  }
+
+  private ResultActions access(String cookie) throws Exception {
+    return mvc.perform(
+        get("/internal/monitoring-access").cookie(new Cookie(MonitoringAccess.COOKIE, cookie)));
+  }
+
+  private static String bearer(JsonNode tokens) {
+    return "Bearer " + tokens.get("accessToken").asString();
   }
 
   @Test

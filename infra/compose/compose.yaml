@@ -40,6 +40,13 @@ services:
       retries: 3
     logging: *logging
 
+  web:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}/web:${IMAGE_TAG:?}
+    mem_limit: 24m
+    cpus: 0.5
+    stop_grace_period: 5s
+
   movie-service:
     <<: *service
     image: ${IMAGE_PREFIX:?}/movie-service:${IMAGE_TAG:?}

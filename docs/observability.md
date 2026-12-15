@@ -10,13 +10,19 @@ flowchart LR
 
 Phần này là một project Compose riêng (`infra/monitoring`). Nếu nó hỏng khi deploy, workflow báo đỏ nhưng bản ứng dụng mới vẫn chạy, không bị rollback.
 
-## Mở giao diện
+## Grafana trong trang quản trị
+
+Đăng nhập bằng tài khoản quản trị rồi mở **Quản trị → Hệ thống**. Trang này đổi access token lấy một cookie `HttpOnly` chỉ gửi tới `/grafana/`. Trước mỗi request tới `/grafana/`, Nginx hỏi identity-service (`auth_request`) xem cookie có phải của quản trị viên không. Khách và người chưa đăng nhập nhận `401`.
+
+Grafana không cần tài khoản riêng: ai qua được Nginx đều chỉ được xem, không sửa được dashboard. Cookie hết hạn cùng access token, và trang quản trị tự xin lại sau mỗi ba phút.
+
+## Mở giao diện qua SSH
 
 Mọi giao diện chỉ mở trên `127.0.0.1` của VPS. Trong Bitvise, tạo mục C2S với cổng nghe và cổng đích giống nhau, máy đích `127.0.0.1`:
 
 | Cổng | Giao diện | Đăng nhập |
 |---|---|---|
-| 3000 | Grafana | `admin`, mật khẩu `GRAFANA_PASSWORD` trong `~/cinema/.env` |
+| 3000 | Grafana, tại `/grafana/` | Xem không cần đăng nhập; muốn sửa thì đăng nhập `admin`, mật khẩu `GRAFANA_PASSWORD` trong `~/cinema/.env` |
 | 5601 | Kibana | Không cần |
 | 8025 | Mailpit: email vé và email cảnh báo | Không cần |
 | 9090, 9093 | Prometheus, Alertmanager | Không cần |

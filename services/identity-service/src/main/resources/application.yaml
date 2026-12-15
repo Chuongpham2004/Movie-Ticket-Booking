@@ -9,7 +9,7 @@ spring:
     password: ${DB_PASSWORD:}
 cinema:
   security:
-    public-get: /internal/jwks
+    public-get: /internal/jwks,/internal/monitoring-access
     public-post: /api/v1/auth/**
 identity:
   issuer: ${JWT_ISSUER:http://identity-service}

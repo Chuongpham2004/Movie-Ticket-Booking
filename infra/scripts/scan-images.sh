@@ -11,7 +11,7 @@ reports="build/reports/trivy"
 mkdir -p "$reports"
 failed=0
 
-for dir in services/*/; do
+for dir in services/*/ web; do
   service="$(basename "$dir")"
   echo "Scanning $prefix/$service:$tag"
   if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v cinema-trivy-cache:/root/.cache \

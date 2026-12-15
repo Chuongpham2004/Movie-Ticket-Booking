@@ -31,6 +31,10 @@ expect "profile needs a token" 401 /api/v1/users/me
 expect "writing needs a token" 401 /api/v1/movies -X POST -H 'Content-Type: application/json' -d '{}'
 expect "actuator is private" 404 /actuator/health
 expect "internal endpoints are private" 404 /internal/jwks
+expect "unknown API paths are not the web app" 404 /api/v1/nothing
+expect "the web app is served" 200 /
+expect "web app pages load directly" 200 /movies/00000000-0000-0000-0000-000000000000
+expect "monitoring needs an administrator" 401 /grafana/
 
 headers="$(curl -sS -D - -o /dev/null --max-time 10 "${options[@]}" \
   -H 'X-Correlation-ID: smoke-test-1' "$base/api/v1/genres" || true)"
