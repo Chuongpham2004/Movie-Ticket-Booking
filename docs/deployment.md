@@ -29,6 +29,7 @@ Cổng 22, 80 và 443 phải mở từ Internet. Cổng 80 cần cho việc cấ
 | `VPS_SSH_KEY` | Secret | Private key chỉ dùng cho CI |
 | `VPS_KNOWN_HOSTS` | Secret | Khóa của máy chủ, lấy bằng `ssh-keyscan` và đối chiếu trên VPS |
 | `VPS_USER`, `VPS_PORT` | Variable, không bắt buộc | Mặc định `deployer` và `22` |
+| `PUBLIC_DOMAIN` | Variable, không bắt buộc | Tên miền của trang, hiện là `chieubong.tech`. Bỏ trống thì dùng địa chỉ IP |
 
 Tài khoản `deployer` thuộc nhóm `docker` nên có quyền tương đương root. Ai có key của CI là có toàn quyền trên VPS.
 
@@ -41,9 +42,21 @@ Rollback không đổi lại cấu trúc database. Vì vậy mỗi migration ph�
 
 ## HTTPS
 
-Chưa có tên miền nên chứng chỉ Let's Encrypt được cấp thẳng cho địa chỉ IP. Loại này chỉ có hạn khoảng sáu ngày; container `certbot` tự gia hạn và Nginx tự nạp chứng chỉ mới. Nếu VPS bị chặn cổng 80 quá vài ngày, chứng chỉ sẽ hết hạn.
+Trang chạy tại <https://chieubong.tech>. DNS nằm ở Cloudflare: hai bản ghi A, `chieubong.tech` và `www.chieubong.tech`, trỏ về IP của VPS, để chế độ **DNS only**. Proxy của Cloudflare đang tắt, nên Let's Encrypt kiểm tra thẳng VPS qua cổng 80.
 
-Cloudflare cần có tên miền, nên chỉ dùng được sau khi mua.
+Container `certbot` xin chứng chỉ Let's Encrypt cho cả hai tên, hạn 90 ngày, và tự gia hạn khi còn 30 ngày. Nginx tự nạp chứng chỉ mới trong vòng 30 giây. Prometheus báo **CertificateExpiring** khi chứng chỉ còn dưới hai ngày.
+
+Mọi địa chỉ khác đều dẫn về một chỗ:
+
+| Truy cập | Kết quả |
+|---|---|
+| `http://` bất kỳ, kể cả bằng IP | Chuyển sang `https://chieubong.tech` |
+| `https://www.chieubong.tech` | Chuyển sang `https://chieubong.tech` |
+| `https://<IP>` | Trình duyệt cảnh báo, vì chứng chỉ chỉ có tên miền |
+
+Khi variable `PUBLIC_DOMAIN` trống, hệ thống quay về chứng chỉ cấp cho địa chỉ IP, hạn khoảng sáu ngày. Rollback về một bản trước ngày có tên miền cũng vậy: chứng chỉ tên miền vẫn dùng được đến khi certbot của bản cũ gia hạn chứng chỉ IP và ghi đè nó, sau vài ngày.
+
+Muốn bật proxy Cloudflare (ẩn IP, chặn tấn công): đặt **SSL/TLS** thành **Full (strict)** trước, rồi mới đổi bản ghi sang đám mây cam. Let's Encrypt vẫn gia hạn được qua proxy, vì Cloudflare chuyển tiếp yêu cầu HTTP ở `/.well-known/acme-challenge/`.
 
 ## Trên VPS
 

@@ -11,7 +11,7 @@ services:
     depends_on:
       certbot: {condition: service_healthy}
 
-  # Gets and renews the Let's Encrypt certificate for the server's IP address.
+  # Gets and renews the Let's Encrypt certificate for the domain, or for the IP address without one.
   certbot:
     image: certbot/certbot:v5.11.0
     restart: unless-stopped
@@ -20,6 +20,7 @@ services:
     networks: [edge]
     environment:
       PUBLIC_IP: ${PUBLIC_IP:?}
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:-}
       ACME_OPTIONS: ${ACME_OPTIONS:-}
     volumes:
       - ../certbot:/certbot:ro

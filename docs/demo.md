@@ -2,7 +2,7 @@
 
 Sáu kịch bản bắt buộc trong mục 8 của đề cương. Chuẩn bị trước buổi demo:
 
-- Mở sẵn: trang web (`https://<VPS>`), tab GitHub Actions, Kibana và Mailpit qua SSH tunnel (xem [observability.md](observability.md)).
+- Mở sẵn: trang web (<https://chieubong.tech>), tab GitHub Actions, Kibana và Mailpit qua SSH tunnel (xem [observability.md](observability.md)).
 - Đăng nhập trang web bằng tài khoản quản trị (`ADMIN_EMAIL` trong `~/cinema/.env`) ở một cửa sổ, và tài khoản khách ở cửa sổ ẩn danh.
 - Bật Kibana trước khoảng một phút, vì nó khởi động chậm.
 
@@ -64,7 +64,7 @@ Diễn tập tự động trên máy: `python infra/scripts/resilience-test.py`.
 2. Merge, rồi tạo lưu lượng liên tục trong vài phút:
 
    ```bash
-   while true; do curl -s -o /dev/null https://<VPS>/api/v1/movies; sleep 1; done
+   while true; do curl -s -o /dev/null https://chieubong.tech/api/v1/movies; sleep 1; done
    ```
 
    Dashboard **Từng service** cho thấy p95 của movie-service vượt 1 giây; sau 5 phút có cảnh báo **SlowRequests**.

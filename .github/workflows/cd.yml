@@ -65,14 +65,15 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           HOST: ${{ secrets.VPS_HOST }}
+          DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
         run: |
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           release="sha-$GITHUB_SHA"
           bash infra/scripts/make-bundle.sh "$prefix" "$release" "$RUNNER_TEMP/bundle.tgz"
           ssh vps "umask 077; mkdir -p cinema/releases && cat >cinema/releases/$release.tgz" <"$RUNNER_TEMP/bundle.tgz"
           ssh vps "cat >cinema/deploy.sh.new && mv cinema/deploy.sh.new cinema/deploy.sh" <infra/scripts/deploy.sh
-          echo "$TOKEN" | ssh vps "IMAGE_PREFIX=$prefix PUBLIC_IP=$HOST REGISTRY_USER=$GITHUB_ACTOR bash cinema/deploy.sh $release"
+          echo "$TOKEN" | ssh vps "IMAGE_PREFIX=$prefix PUBLIC_IP=$HOST PUBLIC_DOMAIN=$DOMAIN REGISTRY_USER=$GITHUB_ACTOR bash cinema/deploy.sh $release"
       - name: Check the public address and its certificate
         env:
-          HOST: ${{ secrets.VPS_HOST }}
-        run: bash infra/scripts/check-public.sh "$HOST"
+          ADDRESS: ${{ vars.PUBLIC_DOMAIN || secrets.VPS_HOST }}
+        run: bash infra/scripts/check-public.sh "$ADDRESS"
