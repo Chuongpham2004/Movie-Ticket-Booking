@@ -12,6 +12,7 @@ import { Home } from './pages/Home';
 import { Login, Register } from './pages/Login';
 import { MovieDetail } from './pages/MovieDetail';
 import { MyTickets } from './pages/MyTickets';
+import { Schedule } from './pages/Schedule';
 import { SeatSelect } from './pages/SeatSelect';
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
+            <Route path="lich-chieu" element={<Schedule />} />
             <Route path="movies/:id" element={<MovieDetail />} />
             <Route path="showtimes/:id" element={<SeatSelect />} />
             <Route path="login" element={<Login />} />
@@ -38,7 +40,7 @@ export function App() {
               element={
                 <section className="page">
                   <h1>Không có trang này</h1>
-                  <p><Link to="/">Về danh sách phim</Link></p>
+                  <p><Link to="/lich-chieu">Xem lịch chiếu</Link> hoặc <Link to="/">danh sách phim</Link>.</p>
                 </section>
               }
             />

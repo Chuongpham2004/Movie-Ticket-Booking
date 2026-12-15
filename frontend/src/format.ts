@@ -27,7 +27,7 @@ export function nextDays(n: number, from = new Date()): string[] {
   return Array.from({ length: n }, (_, i) => vnDate(new Date(from.getTime() + i * 86_400_000)));
 }
 
-const weekday = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'short' });
+const weekday = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long' });
 export function dayTab(date: string, today: string): { top: string; bottom: string } {
   const d = new Date(`${date}T00:00:00Z`);
   const [, m, dd] = date.split('-');
@@ -37,6 +37,12 @@ export function dayTab(date: string, today: string): { top: string; bottom: stri
 /** "2026-12-20" and "19:30" typed in Vietnam time, as an instant. */
 export function vnInstant(date: string, hhmm: string): string {
   return new Date(`${date}T${hhmm}:00+07:00`).toISOString();
+}
+
+/** "2026-12-20" as "20/12/2026". */
+export function releaseLabel(date: string): string {
+  const [y, m, d] = date.split('-');
+  return `${d}/${m}/${y}`;
 }
 
 export function minutesLabel(total: number): string {

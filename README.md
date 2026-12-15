@@ -40,7 +40,7 @@ Mật khẩu database chỉ được đọc khi tạo volume lần đầu. Đổ
 
 React, TypeScript và Vite, trong thư mục `frontend/`. Image `web` gồm các file đã build và một Nginx nhỏ; nó được build, quét, gắn tag và rollback cùng các service.
 
-- **Khách:** xem phim và lịch chiếu, chọn ghế trên sơ đồ phòng, giữ ghế 5 phút, thanh toán mô phỏng (thành công hoặc lỗi), xem vé và tiền hoàn.
+- **Khách:** banner phim đang chiếu, tab phim đang chiếu và sắp chiếu, trang lịch chiếu theo ngày (`/lich-chieu`), chọn ghế trên sơ đồ phòng, giữ ghế 5 phút, thanh toán mô phỏng (thành công hoặc lỗi), xem vé và tiền hoàn.
 - **Quản trị viên** (`/admin`): xem ba dashboard Grafana ngay trong trang, thêm phim, rạp, phòng, suất chiếu, và hủy suất chiếu.
 - Khi có lỗi, giao diện hiện **mã truy vết**. Tìm mã này trong Kibana để thấy đường đi của request.
 
