@@ -4,7 +4,7 @@
 # the one that ran before is restored and the script still fails, so the workflow turns red.
 #
 # Settings: IMAGE_PREFIX and PUBLIC_IP (needed on the first deployment, then remembered),
-# PUBLIC_DOMAIN (remembered; an empty value removes it), and
+# PUBLIC_DOMAIN (remembered; an empty value removes it), CLOUDFLARE_ONLY (true or false, remembered), and
 # REGISTRY_USER with the registry token on standard input when images are private.
 set -euo pipefail
 
@@ -41,8 +41,11 @@ domain="${PUBLIC_DOMAIN-$(setting PUBLIC_DOMAIN)}"
 set_setting IMAGE_PREFIX "$prefix"
 set_setting PUBLIC_IP "$address"
 set_setting PUBLIC_DOMAIN "$domain"
+cloudflare_only="${CLOUDFLARE_ONLY-$(setting CLOUDFLARE_ONLY)}"
+[[ "$cloudflare_only" =~ ^(true|false|)$ ]] || { echo "CLOUDFLARE_ONLY is true or false, not: $cloudflare_only"; exit 1; }
+set_setting CLOUDFLARE_ONLY "$cloudflare_only"
 # The shell's environment would win over .env.
-unset IMAGE_PREFIX IMAGE_TAG PUBLIC_IP PUBLIC_DOMAIN
+unset IMAGE_PREFIX IMAGE_TAG PUBLIC_IP PUBLIC_DOMAIN CLOUDFLARE_ONLY
 
 compose() {
   docker compose --env-file .env -f infra/compose/compose.yaml -f infra/compose/compose.prod.yaml "$@"
@@ -54,6 +57,28 @@ write_canonical_host() {
   value="$(setting PUBLIC_DOMAIN)"
   # shellcheck disable=SC2016 # These are Nginx variables.
   printf 'map $host $canonical_host {\n    default %s;\n}\n' "${value:-\$host}" >infra/nginx/https/canonical.conf
+}
+
+# Who may connect to ports 80 and 443. With CLOUDFLARE_ONLY=true: Cloudflare's ranges, from
+# cloudflare.conf, and the server itself (Docker networks), for the smoke test and Prometheus.
+# Written for every release; releases from before it ignore the file.
+write_origin_access() {
+  local range
+  {
+    echo '# Written by deploy.sh. 1 for a connection that is turned away.'
+    # shellcheck disable=SC2016 # These are Nginx variables.
+    echo 'geo $realip_remote_addr $outside_cloudflare {'
+    if [[ "$(setting CLOUDFLARE_ONLY)" == true && -s infra/nginx/https/cloudflare.conf ]]; then
+      echo '    default 1;'
+      for range in 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 ::1/128 fc00::/7; do
+        echo "    $range 0;"
+      done
+      sed -n 's/^ *set_real_ip_from \([0-9a-f.:/]*\);.*/    \1 0;/p' infra/nginx/https/cloudflare.conf
+    else
+      echo '    default 0;'
+    fi
+    echo '}'
+  } >infra/nginx/https/origin.conf
 }
 
 images_of() { tar -xzOf "releases/$1.tgz" images.txt; }
@@ -87,6 +112,7 @@ start() {
   find infra -type f -delete &&
     tar -xzf "releases/$1.tgz" infra &&
     write_canonical_host &&
+    write_origin_access &&
     find infra -type d -exec chmod 755 {} + &&
     find infra -type f -exec chmod 644 {} + &&
     bash infra/scripts/init-env.sh .env &&

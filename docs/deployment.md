@@ -30,6 +30,7 @@ Cổng 22, 80 và 443 phải mở từ Internet. Cổng 80 cần cho việc cấ
 | `VPS_KNOWN_HOSTS` | Secret | Khóa của máy chủ, lấy bằng `ssh-keyscan` và đối chiếu trên VPS |
 | `VPS_USER`, `VPS_PORT` | Variable, không bắt buộc | Mặc định `deployer` và `22` |
 | `PUBLIC_DOMAIN` | Variable, không bắt buộc | Tên miền của trang, hiện là `chieubong.tech`. Bỏ trống thì dùng địa chỉ IP |
+| `CLOUDFLARE_ONLY` | Variable, không bắt buộc | `true`: cổng 80 và 443 chỉ nhận kết nối từ Cloudflare (xem phần proxy bên dưới) |
 
 Tài khoản `deployer` thuộc nhóm `docker` nên có quyền tương đương root. Ai có key của CI là có toàn quyền trên VPS.
 
@@ -71,9 +72,24 @@ Thứ tự bật, trong trang của tên miền trên Cloudflare:
 4. **DNS → Records:** đổi `chieubong.tech` và `www` sang **Proxied**.
 5. Kiểm tra: `curl -sI https://chieubong.tech | grep -i '^server'` trả về `cloudflare`.
 
-Tắt proxy thì chỉ cần đổi lại bản ghi về **DNS only**; không phải đổi gì trên VPS.
+Tắt proxy: nếu `CLOUDFLARE_ONLY` đang là `true`, tắt nó trước (xem dưới), rồi mới đổi bản ghi về **DNS only**.
 
-Dải IP của Cloudflare hiếm khi đổi, nhưng nên đối chiếu `cloudflare.conf` với <https://www.cloudflare.com/ips/> vài tháng một lần. Cổng 80 và 443 của VPS vẫn mở cho mọi nơi, nên ai biết IP vẫn vào thẳng được; muốn chặn hẳn thì chỉ mở hai cổng này cho dải IP của Cloudflare ở firewall.
+Dải IP của Cloudflare hiếm khi đổi, nhưng nên đối chiếu `cloudflare.conf` với <https://www.cloudflare.com/ips/> vài tháng một lần. Danh sách `CLOUDFLARE_ONLY` dùng chính file này, nên sửa một chỗ là đủ.
+
+#### Chỉ nhận kết nối từ Cloudflare
+
+Khi proxy bật, IP của VPS không còn trong DNS, nhưng ai biết IP (từ lịch sử DNS chẳng hạn) vẫn vào thẳng được, không qua Cloudflare. Variable `CLOUDFLARE_ONLY=true` của environment `production` chặn đường này: Nginx cắt ngay mọi kết nối tới cổng 80 và 443 không đến từ dải IP của Cloudflare hay từ chính VPS (smoke test, Prometheus). Kẻ lạ không nhận được trang, mã lỗi hay header nào. Nginx xét địa chỉ của kết nối, không xét header `CF-Connecting-IP`, nên giả header không qua được.
+
+Chặn ở Nginx chứ không ở firewall, vì Docker mở cổng bằng luật iptables của riêng nó, đi vòng qua `ufw`. Kết nối TCP vẫn được nhận rồi mới bị cắt, và người lạ vẫn có thể thấy chứng chỉ (lộ tên miền), nhưng không lấy được gì khác.
+
+- Bật: `gh variable set CLOUDFLARE_ONLY --env production --body true`, rồi deploy (merge, hoặc chạy lại workflow CD).
+- Tắt khi cần đổi về **DNS only**, trước khi đổi DNS: `gh variable set CLOUDFLARE_ONLY --env production --body false` rồi deploy. Gấp thì làm thẳng trên VPS, có hiệu lực sau khoảng một phút:
+  ```bash
+  cd ~/cinema && CLOUDFLARE_ONLY=false bash deploy.sh "$(cat releases/current)"
+  ```
+  Lần deploy sau từ GitHub sẽ dùng lại giá trị của variable, nên nhớ sửa cả variable.
+
+Quên tắt mà đã về **DNS only** thì trang không vào được, và Let's Encrypt cũng không gia hạn được chứng chỉ.
 
 ## Trên VPS
 
