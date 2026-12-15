@@ -65,7 +65,7 @@ Grafana hiện trong trang quản trị nếu phần giám sát đang chạy (xe
 | payment | `/api/v1/payments` | Thanh toán mô phỏng, hoàn tiền |
 | notification | Không có API | Gửi email vé |
 
-Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md).
+Kiến trúc và lý do chọn: [docs/architecture.md](docs/architecture.md). Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md). Kịch bản demo: [docs/demo.md](docs/demo.md).
 
 Client luôn đi qua Nginx. Mỗi service tự kiểm tra JWT bằng khóa công khai của identity.
 

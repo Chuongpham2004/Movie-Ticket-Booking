@@ -60,6 +60,17 @@ bash infra/scripts/backup.sh # backup ngay
 
 Backup hiện nằm cùng ổ đĩa với database. Nó cứu được khi xóa nhầm dữ liệu, không cứu được khi hỏng VPS.
 
+### Khôi phục từ backup
+
+```bash
+bash infra/scripts/restore.sh backups/<file>.sql.gz          # diễn tập, không thay đổi gì
+bash infra/scripts/restore.sh --apply backups/<file>.sql.gz  # khôi phục thật
+```
+
+Diễn tập nạp file vào một PostgreSQL tạm không có mạng, rồi in số bảng, số dòng và phiên bản migration của từng database. Nên chạy sau mỗi lần đổi cách backup, và định kỳ với bản backup mới nhất.
+
+`--apply` chạy diễn tập trước, backup dữ liệu hiện tại, dừng các service (trang web trả `502` trong lúc đó), thay toàn bộ database, chạy lại service và smoke test. Sự kiện còn nằm trong RabbitMQ lúc khôi phục có thể không khớp với dữ liệu cũ; booking đang chờ thanh toán sẽ hết hạn và nhả ghế như bình thường.
+
 Mailpit và RabbitMQ chỉ mở trên `127.0.0.1` của VPS. Trong Bitvise, tạo mục C2S với cổng đích `8025` hoặc `15672` để xem.
 
 ## Giới hạn
