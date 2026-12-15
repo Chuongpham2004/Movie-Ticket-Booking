@@ -56,7 +56,24 @@ Mọi địa chỉ khác đều dẫn về một chỗ:
 
 Khi variable `PUBLIC_DOMAIN` trống, hệ thống quay về chứng chỉ cấp cho địa chỉ IP, hạn khoảng sáu ngày. Rollback về một bản trước ngày có tên miền cũng vậy: chứng chỉ tên miền vẫn dùng được đến khi certbot của bản cũ gia hạn chứng chỉ IP và ghi đè nó, sau vài ngày.
 
-Muốn bật proxy Cloudflare (ẩn IP, chặn tấn công): đặt **SSL/TLS** thành **Full (strict)** trước, rồi mới đổi bản ghi sang đám mây cam. Let's Encrypt vẫn gia hạn được qua proxy, vì Cloudflare chuyển tiếp yêu cầu HTTP ở `/.well-known/acme-challenge/`.
+### Proxy của Cloudflare
+
+Khi bật proxy (đám mây cam), khách nói chuyện với Cloudflare, còn Cloudflare nói chuyện với VPS. Chứng chỉ Let's Encrypt trên VPS vẫn cần, và vẫn tự gia hạn được, không phải tắt proxy:
+
+- Let's Encrypt hỏi `http://chieubong.tech/.well-known/acme-challenge/...`; Cloudflare chuyển câu hỏi về VPS. Nếu Cloudflare đổi sang HTTPS trước (**Always Use HTTPS**), Nginx cũng trả lời đường dẫn đó trên cổng 443.
+- Nginx lấy địa chỉ thật của khách từ header `CF-Connecting-IP`, nhưng chỉ khi request đến từ dải IP của Cloudflare (`infra/nginx/https/cloudflare.conf`). Nhờ vậy giới hạn tốc độ vẫn tính cho từng khách, và log vẫn ghi đúng địa chỉ. Ai gửi header đó thẳng vào VPS thì bị bỏ qua.
+
+Thứ tự bật, trong trang của tên miền trên Cloudflare:
+
+1. **SSL/TLS → Overview:** chọn **Full (strict)**. Chế độ **Flexible** làm trang chuyển hướng vòng tròn; **Full** không kiểm tra chứng chỉ của VPS.
+2. **SSL/TLS → Edge Certificates:** bật **Always Use HTTPS**.
+3. **Speed → Optimization** (hoặc **Settings**): tắt **Rocket Loader**. **Scrape Shield:** tắt **Email Address Obfuscation**. Cả hai chèn script vào trang, và CSP của trang sẽ chặn chúng.
+4. **DNS → Records:** đổi `chieubong.tech` và `www` sang **Proxied**.
+5. Kiểm tra: `curl -sI https://chieubong.tech | grep -i '^server'` trả về `cloudflare`.
+
+Tắt proxy thì chỉ cần đổi lại bản ghi về **DNS only**; không phải đổi gì trên VPS.
+
+Dải IP của Cloudflare hiếm khi đổi, nhưng nên đối chiếu `cloudflare.conf` với <https://www.cloudflare.com/ips/> vài tháng một lần. Cổng 80 và 443 của VPS vẫn mở cho mọi nơi, nên ai biết IP vẫn vào thẳng được; muốn chặn hẳn thì chỉ mở hai cổng này cho dải IP của Cloudflare ở firewall.
 
 ## Trên VPS
 
