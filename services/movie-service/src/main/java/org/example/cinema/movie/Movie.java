@@ -12,4 +12,6 @@ public record Movie(
     AgeRating ageRating,
     LocalDate releaseDate,
     MovieStatus status,
-    List<String> genres) {}
+    List<String> genres,
+    String posterUrl,
+    String trailerUrl) {}

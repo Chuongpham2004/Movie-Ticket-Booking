@@ -4,6 +4,7 @@ import { minutesLabel, releaseLabel } from '../format';
 import type { Movie } from '../types';
 import { AgeBadge } from './AgeBadge';
 import { inkFor, Poster } from './Poster';
+import { TrailerButton } from './Trailer';
 
 const EVERY_MS = 6000;
 
@@ -38,6 +39,7 @@ export function Banner({ movies, genres }: { movies: Movie[]; genres: (codes: st
       <div
         className="banner-slide"
         style={{ background: `color-mix(in srgb, ${paper} 55%, #0d1330)`, color: '#fff' }} aria-live={paused ? 'polite' : 'off'}>
+        {m.posterUrl && <img className="banner-backdrop" src={m.posterUrl} alt="" referrerPolicy="no-referrer" />}
         <div className="banner-text">
           <p className="banner-kicker">
             {m.status === 'COMING_SOON' ? `Khởi chiếu ${releaseLabel(m.releaseDate)}` : 'Đang chiếu tại rạp'}
@@ -52,6 +54,7 @@ export function Banner({ movies, genres }: { movies: Movie[]; genres: (codes: st
             <Link to={`/movies/${m.id}#lich-chieu`} className="button button-red">
               Mua vé
             </Link>
+            <TrailerButton movie={m} className="button button-outline" />
             <Link to={`/movies/${m.id}`} className="button button-outline">
               Xem chi tiết
             </Link>

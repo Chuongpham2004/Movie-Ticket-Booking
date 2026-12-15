@@ -7,6 +7,7 @@ import { ErrorNote } from '../components/ErrorNote';
 import { Poster } from '../components/Poster';
 import { SectionTitle } from '../components/SectionTitle';
 import { ShowtimeTimes } from '../components/ShowtimeTimes';
+import { TrailerButton } from '../components/Trailer';
 import { AGE_LABEL, minutesLabel, nextDays, releaseLabel } from '../format';
 import { useGenreNames } from '../genres';
 import type { Movie, Showtime } from '../types';
@@ -77,9 +78,12 @@ export function MovieDetail() {
               </dd>
             </div>
           </dl>
-          <a href="#lich-chieu" className="button button-red">
-            Mua vé
-          </a>
+          <div className="movie-actions">
+            <a href="#lich-chieu" className="button button-red">
+              Mua vé
+            </a>
+            <TrailerButton movie={m} className="button" />
+          </div>
         </div>
       </div>
 

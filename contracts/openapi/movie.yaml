@@ -166,6 +166,17 @@ components:
           uniqueItems: true
           items: {type: string}
           example: [DRAMA, ACTION]
+        posterUrl:
+          type: [string, 'null']
+          maxLength: 1000
+          pattern: '^https://[^\s"''<>]+$'
+          description: Poster image on another site, over HTTPS. Leaving it out removes the poster.
+          example: https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_buck_bunny_poster.jpg
+        trailerUrl:
+          type: [string, 'null']
+          pattern: '^https://(www\.youtube\.com/watch\?v=|youtu\.be/)[A-Za-z0-9_-]{11}$'
+          description: YouTube video. Leaving it out removes the trailer.
+          example: https://www.youtube.com/watch?v=aqz-KE-bpKQ
     Movie:
       type: object
       required: [id, title, description, durationMinutes, ageRating, releaseDate, status, genres]
@@ -180,6 +191,8 @@ components:
         genres:
           type: array
           items: {type: string}
+        posterUrl: {type: [string, 'null']}
+        trailerUrl: {type: [string, 'null']}
     MoviePage:
       type: object
       required: [items, page, size, total]

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -102,6 +103,47 @@ class MovieApiIntegrationTests {
   }
 
   @Test
+  void keepsAPosterAndATrailer() throws Exception {
+    String poster = "https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_buck_bunny_poster.jpg";
+    String trailer = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+    String location =
+        mvc.perform(asAdmin(post("/api/v1/movies"), media("Bunny", poster, trailer)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.posterUrl").value(poster))
+            .andExpect(jsonPath("$.trailerUrl").value(trailer))
+            .andReturn()
+            .getResponse()
+            .getHeader("Location");
+
+    // Short YouTube links are accepted too.
+    mvc.perform(asAdmin(put(location), media("Bunny", poster, "https://youtu.be/aqz-KE-bpKQ")))
+        .andExpect(jsonPath("$.trailerUrl").value("https://youtu.be/aqz-KE-bpKQ"));
+    // A full replacement without them removes them.
+    mvc.perform(asAdmin(put(location), body("Bunny", "NOW_SHOWING", "ANIMATION")))
+        .andExpect(jsonPath("$.posterUrl").doesNotExist())
+        .andExpect(jsonPath("$.trailerUrl").doesNotExist());
+  }
+
+  @Test
+  void rejectsPostersAndTrailersItCannotShowSafely() throws Exception {
+    for (String poster :
+        List.of("http://example.com/a.jpg", "javascript:alert(1)", "https://x/a b.jpg")) {
+      mvc.perform(asAdmin(post("/api/v1/movies"), media("X", poster, null)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("posterUrl"));
+    }
+    for (String trailer :
+        List.of(
+            "https://vimeo.com/1084537",
+            "https://www.youtube.com/watch?v=short",
+            "https://www.youtube.com.evil.example/watch?v=aqz-KE-bpKQ")) {
+      mvc.perform(asAdmin(post("/api/v1/movies"), media("X", null, trailer)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("trailerUrl"));
+    }
+  }
+
+  @Test
   void unknownMovieIsNotFound() throws Exception {
     String path = "/api/v1/movies/" + UUID.randomUUID();
     mvc.perform(get(path))
@@ -145,6 +187,16 @@ class MovieApiIntegrationTests {
         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
         .contentType(MediaType.APPLICATION_JSON)
         .content(body);
+  }
+
+  private static String media(String title, String poster, String trailer) {
+    String body = body(title, "NOW_SHOWING", "ANIMATION").strip();
+    return body.substring(0, body.length() - 1)
+        + ", \"posterUrl\": %s, \"trailerUrl\": %s}".formatted(quoted(poster), quoted(trailer));
+  }
+
+  private static String quoted(String value) {
+    return value == null ? "null" : "\"" + value + "\"";
   }
 
   private static String body(String title, String status, String... genres) {

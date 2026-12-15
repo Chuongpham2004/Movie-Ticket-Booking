@@ -15,6 +15,10 @@ export interface Movie {
   releaseDate: string;
   status: MovieStatus;
   genres: string[];
+  /** An HTTPS image on another site. */
+  posterUrl?: string | null;
+  /** A YouTube link. */
+  trailerUrl?: string | null;
 }
 export type MovieInput = Omit<Movie, 'id'>;
 export interface MoviePage { items: Movie[]; page: number; size: number; total: number }

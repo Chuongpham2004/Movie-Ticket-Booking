@@ -3,6 +3,7 @@ import { minutesLabel, releaseLabel } from '../format';
 import type { Movie } from '../types';
 import { AgeBadge } from './AgeBadge';
 import { Poster } from './Poster';
+import { TrailerButton } from './Trailer';
 
 export function MovieCard({ movie, genres }: { movie: Movie; genres: string }) {
   const soon = movie.status === 'COMING_SOON';
@@ -15,9 +16,13 @@ export function MovieCard({ movie, genres }: { movie: Movie; genres: string }) {
           <Link to={`/movies/${movie.id}#lich-chieu`} className="button button-red">
             {soon ? 'Xem lịch' : 'Mua vé'}
           </Link>
-          <Link to={`/movies/${movie.id}`} className="button button-light">
-            Chi tiết
-          </Link>
+          {movie.trailerUrl ? (
+            <TrailerButton movie={movie} />
+          ) : (
+            <Link to={`/movies/${movie.id}`} className="button button-light">
+              Chi tiết
+            </Link>
+          )}
         </div>
       </div>
       <h3 className="movie-card-title">

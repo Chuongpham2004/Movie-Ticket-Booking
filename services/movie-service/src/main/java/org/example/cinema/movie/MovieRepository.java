@@ -64,8 +64,9 @@ class MovieRepository {
   void insert(UUID id, MovieRequest movie) {
     write(
         """
-        INSERT INTO movie (id, title, description, duration_minutes, age_rating, release_date, status)
-        VALUES (:id, :title, :description, :duration, :rating, :released, :status)
+        INSERT INTO movie (id, title, description, duration_minutes, age_rating, release_date, status,
+                           poster_url, trailer_url)
+        VALUES (:id, :title, :description, :duration, :rating, :released, :status, :poster, :trailer)
         """,
         id,
         movie);
@@ -78,7 +79,7 @@ class MovieRepository {
             """
             UPDATE movie SET title = :title, description = :description,
                 duration_minutes = :duration, age_rating = :rating, release_date = :released,
-                status = :status, updated_at = now()
+                status = :status, poster_url = :poster, trailer_url = :trailer, updated_at = now()
             WHERE id = :id
             """,
             id,
@@ -111,7 +112,13 @@ class MovieRepository {
         .param("rating", movie.ageRating().name())
         .param("released", movie.releaseDate())
         .param("status", movie.status().name())
+        .param("poster", blankToNull(movie.posterUrl()))
+        .param("trailer", blankToNull(movie.trailerUrl()))
         .update();
+  }
+
+  private static String blankToNull(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 
   private void insertGenres(UUID id, Set<String> codes) {
@@ -134,6 +141,8 @@ class MovieRepository {
         AgeRating.valueOf(rs.getString("age_rating")),
         rs.getObject("release_date", LocalDate.class),
         MovieStatus.valueOf(rs.getString("status")),
-        List.of((String[]) rs.getArray("genres").getArray()));
+        List.of((String[]) rs.getArray("genres").getArray()),
+        rs.getString("poster_url"),
+        rs.getString("trailer_url"));
   }
 }
