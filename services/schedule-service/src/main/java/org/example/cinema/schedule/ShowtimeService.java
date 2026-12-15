@@ -47,13 +47,38 @@ class ShowtimeService {
   }
 
   /** Showtimes starting on the given day in the cinemas' time zone; today by default. */
-  List<Showtime> search(UUID movieId, UUID cinemaId, LocalDate date) {
+  List<Showtime> search(UUID movieId, UUID cinemaId, LocalDate date, boolean includeCancelled) {
     LocalDate day = date == null ? LocalDate.now(properties.timeZone()) : date;
     return showtimes.search(
         movieId,
         cinemaId,
         day.atStartOfDay(properties.timeZone()).toInstant(),
-        day.plusDays(1).atStartOfDay(properties.timeZone()).toInstant());
+        day.plusDays(1).atStartOfDay(properties.timeZone()).toInstant(),
+        includeCancelled);
+  }
+
+  /**
+   * Cancels a showtime that has not started. booking-service frees its seats and refunds every paid
+   * booking when it receives the event. The room becomes free for another showtime at once.
+   */
+  Showtime cancel(UUID id) {
+    return transaction.execute(status -> {
+      Showtime showtime =
+          showtimes
+              .lock(id)
+              .orElseThrow(
+                  () -> ApiException.notFound("SHOWTIME_NOT_FOUND", "Showtime does not exist"));
+      if (showtime.status() == Showtime.Status.CANCELLED) {
+        return showtime;
+      }
+      if (!showtime.startsAt().isAfter(Instant.now())) {
+        throw ApiException.unprocessable(
+            "SHOWTIME_STARTED", "A showtime that has started cannot be cancelled");
+      }
+      showtimes.cancel(id);
+      outbox.add(ShowtimeCancelled.TYPE, id, new ShowtimeCancelled(id));
+      return get(id);
+    });
   }
 
   /** Calls the other services before opening the transaction, so no connection waits on them. */

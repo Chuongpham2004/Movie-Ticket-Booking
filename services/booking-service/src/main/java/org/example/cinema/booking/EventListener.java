@@ -34,6 +34,7 @@ class EventListener {
       return EventTopology.queue(
           QUEUE,
           Events.SHOWTIME_CREATED,
+          Events.SHOWTIME_CANCELLED,
           Events.PAYMENT_SUCCEEDED,
           Events.PAYMENT_FAILED,
           Events.PAYMENT_REFUNDED);
@@ -49,6 +50,8 @@ class EventListener {
     switch (event.type()) {
       case Events.SHOWTIME_CREATED ->
           seats.insertShowtime(read(event, Events.ShowtimeCreated.class));
+      case Events.SHOWTIME_CANCELLED ->
+          saga.showtimeCancelled(read(event, Events.ShowtimeCancelled.class).showtimeId());
       case Events.PAYMENT_SUCCEEDED ->
           saga.paymentSucceeded(read(event, Events.BookingReference.class).bookingId());
       case Events.PAYMENT_FAILED ->

@@ -31,11 +31,40 @@ stateDiagram-v2
     AWAITING_PAYMENT --> COMPLETED: payment.succeeded
     AWAITING_PAYMENT --> RELEASED: payment.failed
     AWAITING_PAYMENT --> RELEASED: quá 5 phút
+    AWAITING_PAYMENT --> RELEASED: suất chiếu bị hủy
+    COMPLETED --> REFUNDING: suất chiếu bị hủy
     RELEASED --> REFUNDING: payment.succeeded đến trễ
     REFUNDING --> COMPENSATED: payment.refunded
     COMPLETED --> [*]
     COMPENSATED --> [*]
 ```
+
+## Hủy suất chiếu
+
+Quản trị viên hủy một suất chưa bắt đầu bằng `POST /api/v1/showtimes/{id}/cancel`. Phòng chiếu được trả lại ngay để xếp suất khác.
+
+```mermaid
+sequenceDiagram
+    actor A as Quản trị viên
+    participant S as schedule
+    participant B as booking
+    participant P as payment
+    participant N as notification
+    actor K as Khách
+    A->>S: POST /showtimes/{id}/cancel
+    Note over S: Một transaction: CANCELLED<br/>và sự kiện showtime.cancelled
+    S-->>A: 200 CANCELLED
+    S->>B: showtime.cancelled
+    Note over B: Một transaction: ngừng bán, nhả mọi ghế,<br/>booking chuyển CANCELLED
+    B->>P: payment.cancel (booking chưa trả tiền)
+    B->>P: payment.refund (booking đã trả tiền)
+    B->>N: booking.cancelled
+    N-->>K: Email báo hủy và hoàn tiền
+    P->>B: payment.refunded
+    Note over B: COMPENSATED, khách thấy refund = REFUNDED
+```
+
+Khách xem booking sẽ thấy `status: CANCELLED` và trường `refund`: `PENDING` khi đang hoàn tiền, `REFUNDED` khi đã xong.
 
 ## Rủi ro và cách xử lý
 
@@ -45,6 +74,9 @@ stateDiagram-v2
 | Lưu dữ liệu xong nhưng mất sự kiện | Transactional outbox: sự kiện nằm cùng transaction, chỉ đánh dấu đã gửi khi RabbitMQ xác nhận | `sellsSeatsWhileRabbitMqIsDownAndCatchesUpLater` |
 | Sự kiện bị gửi lặp | Bảng `processed_message`, và mỗi bước kiểm tra trạng thái trước khi đổi | `aRepeatedPaymentEventConfirmsOnce` |
 | Tiền đến sau khi ghế đã nhả | Không lấy lại ghế; gửi lệnh hoàn tiền | `aPaymentAfterExpiryIsRefundedAndDoesNotTakeTheSeatBack` |
+| Có người đặt vé đúng lúc suất bị hủy | Đặt vé khóa dòng suất chiếu `FOR SHARE`; hủy suất phải chờ, nên booking mới hoặc bị hủy theo, hoặc bị từ chối `SHOWTIME_CANCELLED` | `cancellingTheShowtimeRefundsPaidBookingsAndReleasesTheRest` |
+| Khách trả tiền đúng lúc suất bị hủy | Booking đã `RELEASED`, nên `payment.succeeded` đến sau dẫn tới hoàn tiền như trường hợp trả trễ | `aPaymentThatBeatsTheCancellationIsRefunded` |
+| Lệnh hủy bị gửi lặp | Hủy lần hai trả về kết quả cũ, không phát sự kiện; bên booking chỉ xử lý booking còn giữ ghế | `cancellingStopsTheSaleFreesTheRoomAndPublishesOnce`, `aRepeatedCancellationUndoesBookingsOnce` |
 | Khách bấm hai lần | `Idempotency-Key` khi đặt vé; mỗi booking chỉ có một payment | `aDoubleClickCreatesOneBooking`, `payingTwiceChargesOnce` |
 | Sự kiện không xử lý được | Thử lại, rồi chuyển vào hàng đợi `.dlq` | `movesAMessageThatKeepsFailingToTheDeadLetterQueue` |
 | Máy chủ email ngừng | Vé vẫn được xác nhận; email gửi lại trong khoảng hai giờ | `retriesWhenTheMailServerIsDown` |

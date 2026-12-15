@@ -90,9 +90,12 @@ class BookingService {
   }
 
   private void requireOnSale(UUID showtimeId) {
-    Instant startsAt =
-        seats.showtimeStart(showtimeId).orElseThrow(BookingService::showtimeNotFound);
-    if (!startsAt.isAfter(Instant.now())) {
+    SeatRepository.Showtime showtime =
+        seats.lockShowtimeForSale(showtimeId).orElseThrow(BookingService::showtimeNotFound);
+    if (showtime.cancelled()) {
+      throw ApiException.unprocessable("SHOWTIME_CANCELLED", "The showtime was cancelled");
+    }
+    if (!showtime.startsAt().isAfter(Instant.now())) {
       throw ApiException.unprocessable("SHOWTIME_STARTED", "The showtime has already started");
     }
   }

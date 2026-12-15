@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "showtime.cancelled v1",
+  "description": "An administrator cancelled a showtime that had not started. Published by schedule-service; booking-service frees its seats and refunds paid bookings.",
+  "type": "object",
+  "required": [
+    "messageId",
+    "type",
+    "version",
+    "occurredAt",
+    "aggregateId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "showtime.cancelled"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The showtime ID."
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "showtimeId"
+      ],
+      "properties": {
+        "showtimeId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    }
+  }
+}

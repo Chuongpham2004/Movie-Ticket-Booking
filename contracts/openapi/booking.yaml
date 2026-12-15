@@ -82,7 +82,7 @@ paths:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
         '422':
-          description: SEAT_NOT_FOUND, SHOWTIME_STARTED or IDEMPOTENCY_KEY_REUSED
+          description: SEAT_NOT_FOUND, SHOWTIME_STARTED, SHOWTIME_CANCELLED or IDEMPOTENCY_KEY_REUSED
           content:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
@@ -158,7 +158,7 @@ components:
           items: {type: string, format: uuid}
     Booking:
       type: object
-      required: [id, showtimeId, movieTitle, cinemaName, roomName, startsAt, status, totalAmount, ticketCode, expiresAt, createdAt, seats]
+      required: [id, showtimeId, movieTitle, cinemaName, roomName, startsAt, status, refund, totalAmount, ticketCode, expiresAt, createdAt, seats]
       properties:
         id: {type: string, format: uuid}
         showtimeId: {type: string, format: uuid}
@@ -166,7 +166,11 @@ components:
         cinemaName: {type: string}
         roomName: {type: string}
         startsAt: {type: string, format: date-time}
-        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED]}
+        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CANCELLED], description: CANCELLED means the showtime was cancelled.}
+        refund:
+          type: [string, 'null']
+          enum: [PENDING, REFUNDED, null]
+          description: Set when money was taken for a booking that no longer has seats, because the showtime was cancelled or the payment arrived late.
         totalAmount: {type: integer, format: int64}
         ticketCode: {type: [string, 'null'], description: Set once the booking is CONFIRMED., example: K7M2P9QXWA}
         expiresAt: {type: string, format: date-time, description: Pay before this time.}

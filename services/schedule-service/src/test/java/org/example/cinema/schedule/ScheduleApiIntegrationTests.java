@@ -63,7 +63,7 @@ class ScheduleApiIntegrationTests {
   static class Configuration {
     @Bean
     Declarables bookingQueue() {
-      return EventTopology.queue("test.booking", ShowtimeCreated.TYPE);
+      return EventTopology.queue("test.booking", ShowtimeCreated.TYPE, ShowtimeCancelled.TYPE);
     }
   }
 
@@ -153,6 +153,41 @@ class ScheduleApiIntegrationTests {
   }
 
   @Test
+  void cancellingStopsTheSaleFreesTheRoomAndPublishesOnce() throws Exception {
+    String id = id(create(MOVIE, "2099-01-01T12:00:00Z", PRICES).andExpect(status().isCreated()));
+    receive(ShowtimeCreated.TYPE);
+
+    cancel(id).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+    String event = receive(ShowtimeCancelled.TYPE);
+    assertThat(event).contains(id);
+    cancel(id).andExpect(status().isOk());
+    assertThat(rabbit.receive("test.booking", 500)).as("a second event").isNull();
+
+    mvc.perform(get("/api/v1/showtimes").param("date", "2099-01-01"))
+        .andExpect(jsonPath("$", hasSize(0)));
+    mvc.perform(
+            get("/api/v1/showtimes").param("date", "2099-01-01").param("includeCancelled", "true"))
+        .andExpect(jsonPath("$[*].id", contains(id)));
+    create(MOVIE, "2099-01-01T12:00:00Z", PRICES).andExpect(status().isCreated());
+  }
+
+  @Test
+  void onlyAnAdminCancelsAShowtimeThatHasNotStarted() throws Exception {
+    String id = id(create(MOVIE, "2099-01-01T12:00:00Z", PRICES).andExpect(status().isCreated()));
+
+    mvc.perform(post("/api/v1/showtimes/" + id + "/cancel").with(jwt()))
+        .andExpect(status().isForbidden());
+    jdbc.sql(
+            "UPDATE showtime SET starts_at = now(), ends_at = now() + INTERVAL '2 hours' WHERE id = ?")
+        .param(UUID.fromString(id))
+        .update();
+    cancel(id)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("SHOWTIME_STARTED"));
+    cancel(UUID.randomUUID().toString()).andExpect(status().isNotFound());
+  }
+
+  @Test
   void checksTheMovieRoomAndPrices() throws Exception {
     create(ENDED_MOVIE, "2099-01-01T12:00:00Z", PRICES)
         .andExpect(status().isUnprocessableContent())
@@ -165,6 +200,27 @@ class ScheduleApiIntegrationTests {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors[0].field").value("startsAt"));
     mvc.perform(get("/api/v1/showtimes/" + UUID.randomUUID())).andExpect(status().isNotFound());
+  }
+
+  private ResultActions cancel(String id) throws Exception {
+    return mvc.perform(
+        post("/api/v1/showtimes/" + id + "/cancel")
+            .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+  }
+
+  private String id(ResultActions result) throws Exception {
+    String body = result.andReturn().getResponse().getContentAsString();
+    return body.replaceAll("(?s).*?\"id\":\"([^\"]+)\".*", "$1");
+  }
+
+  /** Returns the next event, checked against its contract. */
+  private String receive(String type) {
+    var message = rabbit.receive("test.booking", 10_000);
+    assertThat(message).as(type).isNotNull();
+    String event = new String(message.getBody(), StandardCharsets.UTF_8);
+    assertThat(event).contains("\"type\":\"" + type + "\"");
+    EventContracts.assertValid(type, event);
+    return event;
   }
 
   private ResultActions create(UUID movie, String startsAt, String prices) throws Exception {

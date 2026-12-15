@@ -1,0 +1,12 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/showtimes/{{cancel_showtime_id}}/cancel'
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{user_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('returns 403', () => pm.response.to.have.status(403));
