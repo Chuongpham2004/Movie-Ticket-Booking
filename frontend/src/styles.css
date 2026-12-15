@@ -32,7 +32,10 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
+body { margin: 0; }
+/* Short pages keep the footer at the bottom of the window. */
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+#root > main { flex: 1; }
 h1, h2, h3 { line-height: 1.15; margin: 0 0 0.6em; }
 h1 { font-family: var(--display); font-weight: 800; font-size: var(--s4); letter-spacing: 0.01em; }
 h2 { font-size: var(--s1); font-weight: 600; }
