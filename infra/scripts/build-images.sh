@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds one image per service from jars already produced by ./gradlew bootJar.
+# Builds one image per service from jars already produced by ./gradlew bootJar, and the web app.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 prefix="${IMAGE_PREFIX:-cinema}"
@@ -17,3 +17,7 @@ for jar in services/*/build/libs/app.jar; do
   echo "Building $prefix/$service:$tag"
   docker build -q -f infra/docker/service.Dockerfile --build-arg "SERVICE=$service" "${labels[@]}" -t "$prefix/$service:$tag" .
 done
+
+# The web app is built inside Docker, so the runner needs no Node.js.
+echo "Building $prefix/web:$tag"
+docker build -q -f infra/docker/web.Dockerfile "${labels[@]}" -t "$prefix/web:$tag" .

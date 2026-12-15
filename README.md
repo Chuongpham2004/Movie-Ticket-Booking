@@ -10,6 +10,8 @@ Hệ thống đặt vé xem phim theo kiến trúc microservices: Java 21, Sprin
 | Bảy service và saga đặt vé | Có |
 | Tự động deploy, HTTPS, backup, rollback | Có, xem [docs/deployment.md](docs/deployment.md) |
 | Prometheus, Grafana, cảnh báo, EFK | Có, xem [docs/observability.md](docs/observability.md) |
+| Hủy suất chiếu và hoàn tiền | Có, xem [docs/saga.md](docs/saga.md#hủy-suất-chiếu) |
+| Giao diện web cho khách và quản trị viên, Grafana trong trang quản trị | Có, xem [Giao diện web](#giao-diện-web) |
 
 ## Chạy trên máy
 
@@ -23,6 +25,7 @@ docker compose -f infra/compose/compose.yaml up -d --wait
 bash infra/scripts/smoke-test.sh http://localhost:8080
 ```
 
+- Giao diện web: <http://localhost:8080>
 - API: <http://localhost:8080/api/v1/movies>
 - Tài khoản quản trị: `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `infra/compose/.env`
 - Email vé (Mailpit, không gửi ra ngoài): <http://localhost:8025>
@@ -30,6 +33,25 @@ bash infra/scripts/smoke-test.sh http://localhost:8080
 - Dừng: `docker compose -f infra/compose/compose.yaml down` (thêm `-v` sẽ **xóa dữ liệu**)
 
 Mật khẩu database chỉ được đọc khi tạo volume lần đầu. Đổi `.env` sau đó không đổi mật khẩu trong PostgreSQL.
+
+## Giao diện web
+
+React, TypeScript và Vite, trong thư mục `frontend/`. Image `web` gồm các file đã build và một Nginx nhỏ; nó được build, quét, gắn tag và rollback cùng các service.
+
+- **Khách:** xem phim và lịch chiếu, chọn ghế trên sơ đồ phòng, giữ ghế 5 phút, thanh toán mô phỏng (thành công hoặc lỗi), xem vé và tiền hoàn.
+- **Quản trị viên** (`/admin`): xem ba dashboard Grafana ngay trong trang, thêm phim, rạp, phòng, suất chiếu, và hủy suất chiếu.
+- Khi có lỗi, giao diện hiện **mã truy vết**. Tìm mã này trong Kibana để thấy đường đi của request.
+
+Sửa giao diện với hệ thống đang chạy bằng Docker Compose (cần Node.js 24):
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173, API và Grafana đi qua http://localhost:8080
+npm test
+```
+
+Grafana hiện trong trang quản trị nếu phần giám sát đang chạy (xem [docs/observability.md](docs/observability.md)).
 
 ## Service
 
@@ -43,7 +65,7 @@ Mật khẩu database chỉ được đọc khi tạo volume lần đầu. Đổ
 | payment | `/api/v1/payments` | Thanh toán mô phỏng, hoàn tiền |
 | notification | Không có API | Gửi email vé |
 
-Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md).
+Kiến trúc và lý do chọn: [docs/architecture.md](docs/architecture.md). Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md). Kịch bản demo: [docs/demo.md](docs/demo.md).
 
 Client luôn đi qua Nginx. Mỗi service tự kiểm tra JWT bằng khóa công khai của identity.
 
@@ -55,6 +77,7 @@ Client luôn đi qua Nginx. Mỗi service tự kiểm tra JWT bằng khóa công
 | `libs/web/` | Correlation ID, định dạng lỗi, kiểm tra JWT |
 | `libs/messaging/` | Transactional outbox, inbox chống lặp, dead-letter queue |
 | `services/` | Mỗi service một module và một database riêng |
+| `frontend/` | Giao diện web |
 | `contracts/` | Hợp đồng API (OpenAPI) và sự kiện (JSON Schema) |
 | `postman/` | Collection kiểm thử E2E |
 | `infra/` | Dockerfile, Compose, Nginx, script |

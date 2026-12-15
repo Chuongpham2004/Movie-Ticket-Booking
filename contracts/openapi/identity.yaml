@@ -124,6 +124,34 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/users/me/monitoring-session:
+    post:
+      tags: [Users]
+      operationId: openMonitoringSession
+      summary: Let an administrator's browser open /grafana/
+      description: >-
+        Sets the HttpOnly cookie cinema_monitoring, sent only to /grafana/ and valid as long as the
+        access token. Nginx checks it with identity-service before passing a request to Grafana.
+      responses:
+        '204':
+          description: Cookie set
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: The ADMIN role is required
+    delete:
+      tags: [Users]
+      operationId: closeMonitoringSession
+      summary: Remove the monitoring cookie, on sign-out
+      responses:
+        '204':
+          description: Cookie removed
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     bearer:

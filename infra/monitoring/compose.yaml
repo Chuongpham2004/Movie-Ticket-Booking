@@ -67,13 +67,21 @@ services:
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/cinema-dashboards/overview.json
+      # Served at /grafana/ by the gateway, which lets only administrators of the web app through;
+      # they see the dashboards without a Grafana account. Over the SSH tunnel: 127.0.0.1:3000/grafana/
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:%(http_port)s/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_LIVE_MAX_CONNECTIONS: "0"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/cinema-dashboards:ro
       - grafana-data:/var/lib/grafana
     mem_limit: 320m
     healthcheck:
-      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:3000/api/health"]
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:3000/grafana/api/health"]
       interval: 10s
       timeout: 5s
       start_period: 120s

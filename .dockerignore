@@ -1,2 +1,6 @@
 *
 !services/*/build/libs/app.jar
+!frontend/
+frontend/node_modules/
+frontend/dist/
+!infra/web/
