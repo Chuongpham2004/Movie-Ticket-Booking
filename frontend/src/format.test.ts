@@ -19,6 +19,7 @@ describe('format', () => {
     expect(nextDays(3, new Date('2099-01-01T20:00:00Z'))).toEqual(['2099-01-02', '2099-01-03', '2099-01-04']);
     expect(dayTab('2099-01-02', '2099-01-02').top).toBe('Hôm nay');
     expect(dayTab('2099-01-03', '2099-01-02').bottom).toBe('3/1');
+    expect(dayTab('2099-01-03', '2099-01-02').top.toLowerCase()).toBe('thứ bảy');
   });
 
   it('reads durations and countdowns', () => {
