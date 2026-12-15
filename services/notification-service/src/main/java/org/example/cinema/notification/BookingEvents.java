@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Stores the email to send, so a mail server outage never blocks the queue. */
+/** Stores the emails to send, so a mail server outage never blocks the queue. */
 @Component
 class BookingEvents {
 
@@ -32,7 +32,7 @@ class BookingEvents {
   static class Topology {
     @Bean
     Declarables notificationQueue() {
-      return EventTopology.queue(QUEUE, "booking.confirmed");
+      return EventTopology.queue(QUEUE, "booking.confirmed", "booking.cancelled");
     }
   }
 
@@ -42,12 +42,18 @@ class BookingEvents {
   }
 
   private void store(EventEnvelope event) {
-    TicketEmail email = json.treeToValue(event.payload(), TicketEmail.class);
+    Email email =
+        switch (event.type()) {
+          case "booking.confirmed" -> json.treeToValue(event.payload(), TicketEmail.class);
+          case "booking.cancelled" -> json.treeToValue(event.payload(), CancellationEmail.class);
+          default -> throw new IllegalArgumentException("Unexpected event type " + event.type());
+        };
     jdbc.sql(
             """
-            INSERT INTO notification (id, booking_id, correlation_id, recipient, subject, body)
+            INSERT INTO %s (id, booking_id, correlation_id, recipient, subject, body)
             VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (booking_id) DO NOTHING
-            """)
+            """
+                .formatted(email.table()))
         .params(
             UUID.randomUUID(),
             email.bookingId(),

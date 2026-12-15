@@ -28,7 +28,7 @@ class ShowtimeRepository {
 
   private static final String SEARCH =
       """
-      WHERE s.status = 'SCHEDULED' AND s.starts_at >= :from AND s.starts_at < :to
+      WHERE (s.status = 'SCHEDULED' OR :cancelled) AND s.starts_at >= :from AND s.starts_at < :to
         AND (CAST(:movie AS UUID) IS NULL OR s.movie_id = :movie)
         AND (CAST(:cinema AS UUID) IS NULL OR s.cinema_id = :cinema)
       ORDER BY s.starts_at, s.id
@@ -44,8 +44,22 @@ class ShowtimeRepository {
     return jdbc.sql(SELECT + "WHERE s.id = ?").param(id).query(ShowtimeRepository::map).optional();
   }
 
-  List<Showtime> search(UUID movieId, UUID cinemaId, Instant from, Instant to) {
+  /** Locks the row, so two cancellations of one showtime happen one after the other. */
+  Optional<Showtime> lock(UUID id) {
+    return jdbc.sql(SELECT + "WHERE s.id = ? FOR UPDATE OF s")
+        .param(id)
+        .query(ShowtimeRepository::map)
+        .optional();
+  }
+
+  void cancel(UUID id) {
+    jdbc.sql("UPDATE showtime SET status = 'CANCELLED' WHERE id = ?").param(id).update();
+  }
+
+  List<Showtime> search(
+      UUID movieId, UUID cinemaId, Instant from, Instant to, boolean includeCancelled) {
     return jdbc.sql(SELECT + SEARCH)
+        .param("cancelled", includeCancelled)
         .param("from", utc(from))
         .param("to", utc(to))
         .param("movie", movieId)

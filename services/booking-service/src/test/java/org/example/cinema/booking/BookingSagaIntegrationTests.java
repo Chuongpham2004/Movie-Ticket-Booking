@@ -64,7 +64,8 @@ class BookingSagaIntegrationTests {
           Events.PAYMENT_CREATE,
           Events.PAYMENT_CANCEL,
           Events.PAYMENT_REFUND,
-          Events.BOOKING_CONFIRMED);
+          Events.BOOKING_CONFIRMED,
+          Events.BOOKING_CANCELLED);
     }
   }
 
@@ -160,6 +161,64 @@ class BookingSagaIntegrationTests {
     Thread.sleep(300);
     awaitState(booking, "CONFIRMED", "COMPLETED");
     assertThat(stored(Events.BOOKING_CONFIRMED, booking)).isEqualTo(1);
+  }
+
+  @Test
+  void cancellingTheShowtimeRefundsPaidBookingsAndReleasesTheRest() throws Exception {
+    UUID paid = book(USER, seats.get(0), seats.get(1));
+    send(Events.PAYMENT_SUCCEEDED, paid);
+    awaitState(paid, "CONFIRMED", "COMPLETED");
+    UUID unpaid = book(UUID.randomUUID(), seats.get(2));
+
+    send(event(Events.SHOWTIME_CANCELLED, showtime, Map.of("showtimeId", showtime)));
+
+    awaitState(paid, "CANCELLED", "REFUNDING");
+    awaitState(unpaid, "CANCELLED", "RELEASED");
+    assertThat(available()).isEqualTo(3);
+    assertThat(stored(Events.PAYMENT_REFUND, paid)).isEqualTo(1);
+    assertThat(stored(Events.PAYMENT_CANCEL, unpaid)).isEqualTo(1);
+    assertThat(stored(Events.PAYMENT_REFUND, unpaid)).isZero();
+    String email = storedBody(Events.BOOKING_CANCELLED, paid);
+    EventContracts.assertValid(Events.BOOKING_CANCELLED, email);
+    assertThat(email).contains("\"refundAmount\":210000", "\"seats\":[\"A1\",\"A2\"]");
+    view(USER, paid).andExpect(jsonPath("$.refund").value("PENDING"));
+
+    send(Events.PAYMENT_REFUNDED, paid);
+    awaitState(paid, "CANCELLED", "COMPENSATED");
+    view(USER, paid)
+        .andExpect(jsonPath("$.status").value("CANCELLED"))
+        .andExpect(jsonPath("$.refund").value("REFUNDED"));
+    create(USER, newKey(), seats.get(0))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("SHOWTIME_CANCELLED"));
+  }
+
+  @Test
+  void aPaymentThatBeatsTheCancellationIsRefunded() throws Exception {
+    UUID booking = book(USER, seats.get(0));
+    send(event(Events.SHOWTIME_CANCELLED, showtime, Map.of("showtimeId", showtime)));
+    awaitState(booking, "CANCELLED", "RELEASED");
+
+    send(Events.PAYMENT_SUCCEEDED, booking);
+    awaitState(booking, "CANCELLED", "REFUNDING");
+    assertThat(available()).isEqualTo(3);
+  }
+
+  @Test
+  void aRepeatedCancellationUndoesBookingsOnce() throws Exception {
+    UUID booking = book(USER, seats.get(0));
+    send(Events.PAYMENT_SUCCEEDED, booking);
+    awaitState(booking, "CONFIRMED", "COMPLETED");
+
+    send(event(Events.SHOWTIME_CANCELLED, showtime, Map.of("showtimeId", showtime)));
+    send(event(Events.SHOWTIME_CANCELLED, showtime, Map.of("showtimeId", showtime)));
+    awaitState(booking, "CANCELLED", "REFUNDING");
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .until(() -> rabbit.execute(c -> c.messageCount(EventListener.QUEUE)) == 0);
+    Thread.sleep(300);
+    assertThat(stored(Events.PAYMENT_REFUND, booking)).isEqualTo(1);
+    assertThat(stored(Events.BOOKING_CANCELLED, booking)).isEqualTo(1);
   }
 
   @Test
@@ -385,6 +444,13 @@ class BookingSagaIntegrationTests {
             "SELECT count(*) FROM outbox_event WHERE type = ? AND body LIKE '%' || ? || '%'")
         .params(type, booking.toString())
         .query(Long.class)
+        .single();
+  }
+
+  private String storedBody(String type, UUID booking) {
+    return jdbc.sql("SELECT body FROM outbox_event WHERE type = ? AND body LIKE '%' || ? || '%'")
+        .params(type, booking.toString())
+        .query(String.class)
         .single();
   }
 

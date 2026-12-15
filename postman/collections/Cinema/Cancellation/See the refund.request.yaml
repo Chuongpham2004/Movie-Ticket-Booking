@@ -1,0 +1,23 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/bookings/{{cancel_booking_id}}'
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{user_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // The saga runs in the background: ask again, at most 20 times.
+      const tries = Number(pm.collectionVariables.get('tries') || 0);
+      const ready = pm.response.json().refund === 'REFUNDED';
+      if (!ready && tries < 20) {
+        pm.collectionVariables.set('tries', tries + 1);
+        setTimeout(() => {}, 500);
+        pm.execution.setNextRequest(pm.info.requestId);
+      } else {
+        pm.collectionVariables.set('tries', 0);
+        pm.test('is cancelled', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));
+        pm.test('is refunded', () => pm.expect(pm.response.json().refund).to.eql('REFUNDED'));
+      }

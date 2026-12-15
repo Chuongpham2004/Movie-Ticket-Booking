@@ -30,9 +30,9 @@ class ShowtimeController {
   List<Showtime> search(
       @RequestParam(required = false) UUID movieId,
       @RequestParam(required = false) UUID cinemaId,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-          LocalDate date) {
-    return showtimes.search(movieId, cinemaId, date);
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+      @RequestParam(defaultValue = "false") boolean includeCancelled) {
+    return showtimes.search(movieId, cinemaId, date, includeCancelled);
   }
 
   @GetMapping("/{id}")
@@ -45,5 +45,12 @@ class ShowtimeController {
   ResponseEntity<Showtime> create(@Valid @RequestBody ShowtimeRequest request) {
     Showtime showtime = showtimes.create(request);
     return ResponseEntity.created(URI.create("/api/v1/showtimes/" + showtime.id())).body(showtime);
+  }
+
+  /** Stops the sale and starts refunding everyone who paid; repeating it changes nothing. */
+  @PostMapping("/{id}/cancel")
+  @PreAuthorize("hasRole('ADMIN')")
+  Showtime cancel(@PathVariable UUID id) {
+    return showtimes.cancel(id);
   }
 }

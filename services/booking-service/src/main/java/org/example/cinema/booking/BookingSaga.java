@@ -1,6 +1,7 @@
 package org.example.cinema.booking;
 
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.example.cinema.booking.Booking.SagaState;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
  * AWAITING_PAYMENT -- payment.succeeded --> COMPLETED
  *                  -- payment.failed ----> RELEASED
  *                  -- hold expired ------> RELEASED
+ * AWAITING_PAYMENT -- showtime cancelled --> RELEASED
+ * COMPLETED -------- showtime cancelled --> REFUNDING
  * RELEASED ---------- payment.succeeded --> REFUNDING -- payment.refunded --> COMPENSATED
  * </pre>
  */
@@ -105,6 +108,48 @@ class BookingSaga {
       moved(lock(id), Status.EXPIRED);
     });
     return expired.isPresent();
+  }
+
+  /**
+   * Undoes every booking of a cancelled showtime in the caller's transaction. Unpaid ones are
+   * released and their payment cancelled; a payment that still gets through is refunded by {@link
+   * #paymentSucceeded}. Paid ones are refunded and the customer is told.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void showtimeCancelled(UUID showtimeId) {
+    if (!seats.cancelShowtime(showtimeId)) {
+      // Retried, then dead-lettered: the showtime should have arrived first.
+      throw new IllegalStateException("Showtime does not exist: " + showtimeId);
+    }
+    List<UUID> active = bookings.lockActive(showtimeId);
+    for (UUID id : active) {
+      Booking booking = lock(id);
+      seats.release(id);
+      if (booking.sagaState() == SagaState.AWAITING_PAYMENT) {
+        bookings.update(id, Status.CANCELLED, SagaState.RELEASED);
+        outbox.add(Events.PAYMENT_CANCEL, id, new Events.BookingReference(id));
+      } else {
+        bookings.update(id, Status.CANCELLED, SagaState.REFUNDING);
+        outbox.add(Events.PAYMENT_REFUND, id, new Events.BookingReference(id));
+        outbox.add(Events.BOOKING_CANCELLED, id, cancelled(booking));
+        metrics.compensation();
+      }
+      moved(booking, Status.CANCELLED);
+    }
+    log.info("Showtime {} is cancelled; undid {} bookings", showtimeId, active.size());
+  }
+
+  private static Events.BookingCancelled cancelled(Booking booking) {
+    return new Events.BookingCancelled(
+        booking.id(),
+        booking.userEmail(),
+        booking.ticketCode(),
+        booking.movieTitle(),
+        booking.cinemaName(),
+        booking.roomName(),
+        booking.startsAt(),
+        booking.seats().stream().map(Booking.Seat::label).toList(),
+        booking.totalAmount());
   }
 
   private void confirm(Booking booking) {

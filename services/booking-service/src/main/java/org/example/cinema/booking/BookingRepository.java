@@ -112,6 +112,19 @@ class BookingRepository {
         .optional();
   }
 
+  /** Bookings of the showtime that still hold seats, locked in ID order. */
+  List<UUID> lockActive(UUID showtimeId) {
+    return jdbc.sql(
+            """
+            SELECT id FROM booking
+            WHERE showtime_id = ? AND saga_state IN ('AWAITING_PAYMENT', 'COMPLETED')
+            ORDER BY id FOR UPDATE
+            """)
+        .param(showtimeId)
+        .query(UUID.class)
+        .list();
+  }
+
   void update(UUID id, Status status, SagaState sagaState) {
     jdbc.sql("UPDATE booking SET status = ?, saga_state = ?, updated_at = now() WHERE id = ?")
         .params(status.name(), sagaState.name(), id)

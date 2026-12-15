@@ -25,7 +25,8 @@ record Booking(
     PENDING_PAYMENT,
     CONFIRMED,
     PAYMENT_FAILED,
-    EXPIRED
+    EXPIRED,
+    CANCELLED
   }
 
   enum SagaState {
@@ -34,6 +35,20 @@ record Booking(
     RELEASED,
     REFUNDING,
     COMPENSATED
+  }
+
+  /** Where the money is when a booking was undone after payment; null when nothing is owed. */
+  enum Refund {
+    PENDING,
+    REFUNDED
+  }
+
+  Refund refund() {
+    return switch (sagaState) {
+      case REFUNDING -> Refund.PENDING;
+      case COMPENSATED -> Refund.REFUNDED;
+      default -> null;
+    };
   }
 
   record Seat(UUID seatId, String label, String type, long price) {}

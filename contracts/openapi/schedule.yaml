@@ -31,6 +31,10 @@ paths:
           in: query
           description: Day in Vietnam time; today when omitted.
           schema: {type: string, format: date}
+        - name: includeCancelled
+          in: query
+          description: Also list cancelled showtimes, for the admin screen.
+          schema: {type: boolean, default: false}
       responses:
         '200':
           description: Showtimes
@@ -93,6 +97,39 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '404':
           description: Showtime does not exist (SHOWTIME_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+  /api/v1/showtimes/{id}/cancel:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [Showtimes]
+      operationId: cancelShowtime
+      summary: Cancel a showtime that has not started and publish showtime.cancelled
+      description: >-
+        booking-service then frees the seats, cancels unpaid bookings and refunds paid ones; each
+        paying customer gets an email. The room is free for another showtime at once. Cancelling
+        again returns the same showtime and publishes nothing.
+      responses:
+        '200':
+          description: The cancelled showtime
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Showtime'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404':
+          description: Showtime does not exist (SHOWTIME_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '422':
+          description: The showtime has started (SHOWTIME_STARTED)
           content:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}

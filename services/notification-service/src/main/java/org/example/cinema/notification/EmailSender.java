@@ -50,7 +50,9 @@ class EmailSender {
     }
   }
 
+  /** {@code source} is the table the email is stored in. */
   record Pending(
+      String source,
       UUID id,
       UUID bookingId,
       String correlationId,
@@ -61,20 +63,24 @@ class EmailSender {
 
   @Scheduled(fixedDelayString = "${notification.send-interval}")
   void sendPending() {
-    while (Boolean.TRUE.equals(transaction.execute(status -> sendNext()))) {
-      // One transaction per email.
+    for (String table : Email.TABLES) {
+      while (Boolean.TRUE.equals(transaction.execute(status -> sendNext(table)))) {
+        // One transaction per email.
+      }
     }
   }
 
   /** Returns false when nothing is due. */
-  private boolean sendNext() {
+  private boolean sendNext(String table) {
     var next =
         jdbc.sql(
                 """
-                SELECT id, booking_id, correlation_id, recipient, subject, body, attempts
-                FROM notification WHERE status = 'PENDING' AND next_attempt_at <= now()
+                SELECT '%1$s' AS source, id, booking_id, correlation_id, recipient, subject, body,
+                       attempts
+                FROM %1$s WHERE status = 'PENDING' AND next_attempt_at <= now()
                 ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED
-                """)
+                """
+                    .formatted(table))
             .query(Pending.class)
             .optional();
     next.ifPresent(email -> {
@@ -94,11 +100,12 @@ class EmailSender {
     try {
       mail.send(message);
       jdbc.sql(
-              "UPDATE notification SET status = 'SENT', sent_at = now(), attempts = attempts + 1 WHERE id = ?")
+              "UPDATE %s SET status = 'SENT', sent_at = now(), attempts = attempts + 1 WHERE id = ?"
+                  .formatted(email.source()))
           .param(email.id())
           .update();
       metrics.counter("cinema.emails", "result", "sent").increment();
-      log.info("Sent the ticket email of booking {}", email.bookingId());
+      log.info("Sent an email about booking {}", email.bookingId());
     } catch (MailException ex) {
       retryLater(email, ex);
     }
@@ -110,17 +117,18 @@ class EmailSender {
     boolean giveUp = attempts >= MAX_ATTEMPTS;
     jdbc.sql(
             """
-            UPDATE notification SET attempts = :attempts, status = :status,
+            UPDATE %s SET attempts = :attempts, status = :status,
                 next_attempt_at = now() + LEAST(1800, 5 * power(2, :attempts)) * INTERVAL '1 second'
             WHERE id = :id
-            """)
+            """
+                .formatted(email.source()))
         .param("attempts", attempts)
         .param("status", giveUp ? "FAILED" : "PENDING")
         .param("id", email.id())
         .update();
     metrics.counter("cinema.emails", "result", giveUp ? "failed" : "retried").increment();
     log.warn(
-        "Ticket email of booking {} not sent, attempt {} of {}: {}",
+        "Email about booking {} not sent, attempt {} of {}: {}",
         email.bookingId(),
         attempts,
         MAX_ATTEMPTS,

@@ -1,0 +1,4 @@
+$kind: collection
+name: Cancellation
+description: Cancels a second showtime after a customer paid, and checks the money comes back. The first showtime stays on sale for resilience-test.py.
+order: 5000

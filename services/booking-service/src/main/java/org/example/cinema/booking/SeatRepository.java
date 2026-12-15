@@ -62,6 +62,25 @@ class SeatRepository {
     }
   }
 
+  record Showtime(Instant startsAt, boolean cancelled) {}
+
+  /**
+   * Reads a showtime and keeps it from being cancelled until the transaction ends, so a booking is
+   * either made before the cancellation, and undone by it, or refused.
+   */
+  Optional<Showtime> lockShowtimeForSale(UUID showtimeId) {
+    return jdbc.sql("SELECT starts_at, cancelled FROM showtime WHERE id = ? FOR SHARE")
+        .param(showtimeId)
+        .query((rs, row) -> new Showtime(rs.getTimestamp(1).toInstant(), rs.getBoolean(2)))
+        .optional();
+  }
+
+  /** Marks the showtime cancelled and waits for bookings still being made. False if unknown. */
+  boolean cancelShowtime(UUID showtimeId) {
+    return jdbc.sql("UPDATE showtime SET cancelled = true WHERE id = ?").param(showtimeId).update()
+        == 1;
+  }
+
   Optional<Instant> showtimeStart(UUID showtimeId) {
     return jdbc.sql("SELECT starts_at FROM showtime WHERE id = ?")
         .param(showtimeId)

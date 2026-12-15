@@ -69,6 +69,48 @@ class NotificationIntegrationTests {
   }
 
   @Test
+  void sendsTheCancellationNoticeAfterTheTicket() {
+    publish(confirmed());
+    awaitStatus("SENT");
+    var cancelled =
+        new CancellationEmail(
+            booking,
+            "an@example.com",
+            "ABCD234567",
+            "Mưa đỏ",
+            "CGV",
+            "Room 1",
+            Instant.parse("2099-01-01T12:00:00Z"),
+            List.of("A1", "A2"),
+            210_000);
+    var event =
+        new EventEnvelope(
+            UUID.randomUUID(),
+            "booking.cancelled",
+            1,
+            Instant.now(),
+            "notification-test",
+            booking.toString(),
+            json.valueToTree(cancelled));
+    publish(event);
+    publish(event);
+
+    var sent = ArgumentCaptor.forClass(SimpleMailMessage.class);
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() -> verify(mail, times(2)).send(sent.capture()));
+    SimpleMailMessage notice = sent.getAllValues().getLast();
+    assertThat(notice.getSubject()).isEqualTo("Suất chiếu đã bị hủy: Mưa đỏ");
+    assertThat(notice.getText()).contains("ABCD234567", "A1, A2", "hoàn lại toàn bộ 210.000 đ");
+    assertThat(
+            jdbc.sql("SELECT status FROM cancellation_email WHERE booking_id = ?")
+                .param(booking)
+                .query(String.class)
+                .single())
+        .isEqualTo("SENT");
+  }
+
+  @Test
   void retriesWhenTheMailServerIsDown() {
     doThrow(new MailSendException("down")).when(mail).send(any(SimpleMailMessage.class));
     publish(confirmed());

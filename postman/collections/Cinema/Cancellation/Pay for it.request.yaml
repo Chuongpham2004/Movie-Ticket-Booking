@@ -1,0 +1,28 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/payments/{{cancel_booking_id}}/confirm'
+order: 4000
+headers:
+  - key: Content-Type
+    value: 'application/json'
+  - key: Authorization
+    value: 'Bearer {{user_token}}'
+body:
+  type: json
+  content: |-
+    { "outcome": "SUCCESS" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // The saga runs in the background: ask again, at most 20 times.
+      const tries = Number(pm.collectionVariables.get('tries') || 0);
+      const ready = pm.response.code !== 404;
+      if (!ready && tries < 20) {
+        pm.collectionVariables.set('tries', tries + 1);
+        setTimeout(() => {}, 500);
+        pm.execution.setNextRequest(pm.info.requestId);
+      } else {
+        pm.collectionVariables.set('tries', 0);
+        pm.test('payment succeeds', () => pm.expect(pm.response.json().status).to.eql('SUCCEEDED'));
+      }

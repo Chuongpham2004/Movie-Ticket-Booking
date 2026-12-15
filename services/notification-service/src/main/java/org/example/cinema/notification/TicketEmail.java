@@ -2,8 +2,6 @@ package org.example.cinema.notification;
 
 import java.text.NumberFormat;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -18,17 +16,23 @@ record TicketEmail(
     String roomName,
     Instant startsAt,
     List<String> seats,
-    long totalAmount) {
+    long totalAmount)
+    implements Email {
 
-  private static final DateTimeFormatter TIME =
-      DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy")
-          .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+  static final String TABLE = "notification";
 
-  String subject() {
+  @Override
+  public String table() {
+    return TABLE;
+  }
+
+  @Override
+  public String subject() {
     return "Vé xem phim của bạn: " + movieTitle.replaceAll("\\R", " ");
   }
 
-  String body() {
+  @Override
+  public String body() {
     return """
     Cảm ơn bạn đã đặt vé.
 
@@ -46,7 +50,7 @@ record TicketEmail(
             movieTitle,
             cinemaName,
             roomName,
-            TIME.format(startsAt),
+            Email.TIME.format(startsAt),
             String.join(", ", seats),
             NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(totalAmount));
   }
