@@ -3,7 +3,8 @@
 # The bundle releases/RELEASE.tgz must already be there. If the new release does not become healthy,
 # the one that ran before is restored and the script still fails, so the workflow turns red.
 #
-# Settings: IMAGE_PREFIX and PUBLIC_IP (needed on the first deployment, then remembered), and
+# Settings: IMAGE_PREFIX and PUBLIC_IP (needed on the first deployment, then remembered),
+# PUBLIC_DOMAIN (remembered; an empty value removes it), and
 # REGISTRY_USER with the registry token on standard input when images are private.
 set -euo pipefail
 
@@ -35,13 +36,24 @@ touch .env
 prefix="${IMAGE_PREFIX:-$(setting IMAGE_PREFIX)}"
 address="${PUBLIC_IP:-$(setting PUBLIC_IP)}"
 : "${prefix:?set IMAGE_PREFIX}" "${address:?set PUBLIC_IP}"
+domain="${PUBLIC_DOMAIN-$(setting PUBLIC_DOMAIN)}"
+[[ "$domain" =~ ^([a-z0-9-]+\.)+[a-z]{2,}$|^$ ]] || { echo "Not a domain name: $domain"; exit 1; }
 set_setting IMAGE_PREFIX "$prefix"
 set_setting PUBLIC_IP "$address"
+set_setting PUBLIC_DOMAIN "$domain"
 # The shell's environment would win over .env.
-unset IMAGE_PREFIX IMAGE_TAG PUBLIC_IP
+unset IMAGE_PREFIX IMAGE_TAG PUBLIC_IP PUBLIC_DOMAIN
 
 compose() {
   docker compose --env-file .env -f infra/compose/compose.yaml -f infra/compose/compose.prod.yaml "$@"
+}
+
+# Where plain HTTP sends visitors. Written for every release, also older ones that do not use it.
+write_canonical_host() {
+  local value
+  value="$(setting PUBLIC_DOMAIN)"
+  # shellcheck disable=SC2016 # These are Nginx variables.
+  printf 'map $host $canonical_host {\n    default %s;\n}\n' "${value:-\$host}" >infra/nginx/https/canonical.conf
 }
 
 images_of() { tar -xzOf "releases/$1.tgz" images.txt; }
@@ -74,6 +86,7 @@ start_services() {
 start() {
   find infra -type f -delete &&
     tar -xzf "releases/$1.tgz" infra &&
+    write_canonical_host &&
     find infra -type d -exec chmod 755 {} + &&
     find infra -type f -exec chmod 644 {} + &&
     bash infra/scripts/init-env.sh .env &&

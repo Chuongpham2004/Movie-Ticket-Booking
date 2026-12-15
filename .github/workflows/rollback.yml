@@ -43,5 +43,5 @@ jobs:
           echo "$TOKEN" | ssh vps "REGISTRY_USER=$GITHUB_ACTOR bash cinema/deploy.sh $RELEASE"
       - name: Check the public address and its certificate
         env:
-          HOST: ${{ secrets.VPS_HOST }}
-        run: bash infra/scripts/check-public.sh "$HOST"
+          ADDRESS: ${{ vars.PUBLIC_DOMAIN || secrets.VPS_HOST }}
+        run: bash infra/scripts/check-public.sh "$ADDRESS"

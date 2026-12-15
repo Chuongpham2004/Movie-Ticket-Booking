@@ -13,6 +13,8 @@ Hệ thống đặt vé xem phim theo kiến trúc microservices: Java 21, Sprin
 | Hủy suất chiếu và hoàn tiền | Có, xem [docs/saga.md](docs/saga.md#hủy-suất-chiếu) |
 | Giao diện web cho khách và quản trị viên, Grafana trong trang quản trị | Có, xem [Giao diện web](#giao-diện-web) |
 
+Bản đang chạy: <https://chieubong.tech>. Cách triển khai: [docs/deployment.md](docs/deployment.md).
+
 ## Chạy trên máy
 
 Cần JDK 21 trở lên và Docker đang chạy. Trên Windows dùng Git Bash.
