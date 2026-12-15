@@ -102,12 +102,16 @@ class NotificationIntegrationTests {
     SimpleMailMessage notice = sent.getAllValues().getLast();
     assertThat(notice.getSubject()).isEqualTo("Suất chiếu đã bị hủy: Mưa đỏ");
     assertThat(notice.getText()).contains("ABCD234567", "A1, A2", "hoàn lại toàn bộ 210.000 đ");
-    assertThat(
-            jdbc.sql("SELECT status FROM cancellation_email WHERE booking_id = ?")
-                .param(booking)
-                .query(String.class)
-                .single())
-        .isEqualTo("SENT");
+    // The mail is handed over before the transaction that marks it SENT commits.
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() ->
+            assertThat(
+                    jdbc.sql("SELECT status FROM cancellation_email WHERE booking_id = ?")
+                        .param(booking)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("SENT"));
   }
 
   @Test
