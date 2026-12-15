@@ -55,6 +55,8 @@ export function useCaptcha(action: 'login' | 'register') {
           action,
           language: 'vi',
           theme: 'light',
+          // The Vietnamese label is longer than the English one, so the widget takes the form's width.
+          size: 'flexible',
           callback: (value: string) => setToken(value),
           'expired-callback': () => setToken(null),
           'error-callback': () => setToken(null),
