@@ -66,6 +66,13 @@ class IdentityApiIntegrationTests {
   }
 
   @Test
+  void withoutASecretThereIsNoCaptcha() throws Exception {
+    mvc.perform(get("/api/v1/auth/captcha"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.siteKey").doesNotExist());
+  }
+
+  @Test
   void aUserLogsInAndReadsTheirProfile() throws Exception {
     JsonNode tokens = login("an@example.com", "secret-password");
 

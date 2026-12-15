@@ -103,6 +103,22 @@ Diễn tập nạp file vào một PostgreSQL tạm không có mạng, rồi in 
 
 Mailpit và RabbitMQ chỉ mở trên `127.0.0.1` của VPS. Trong Bitvise, tạo mục C2S với cổng đích `8025` hoặc `15672` để xem.
 
+### Captcha khi đăng nhập và đăng ký
+
+Trang đăng nhập và đăng ký dùng Cloudflare Turnstile. Khi chưa có khóa, captcha tắt và hai trang chạy như cũ; máy local và CI luôn ở trạng thái này.
+
+1. Trên Cloudflare, vào **Turnstile → Add widget**. Đặt tên, thêm hostname `chieubong.tech` (nếu dùng cả `www` thì thêm cả `www.chieubong.tech`), chọn chế độ **Managed**. Cloudflare cho hai khóa: **Site Key** (công khai) và **Secret Key** (bí mật).
+2. Trên VPS, thêm hai dòng vào `~/cinema/.env` (`nano ~/cinema/.env`):
+   ```
+   TURNSTILE_SITE_KEY=<Site Key>
+   TURNSTILE_SECRET=<Secret Key>
+   ```
+3. Chạy lại identity-service: `dc up -d identity-service`. Trang web hỏi khóa công khai lúc mở, nên không cần deploy lại.
+
+Tắt captcha: xóa giá trị `TURNSTILE_SECRET` rồi chạy lại lệnh ở bước 3.
+
+Mỗi token chỉ dùng được một lần, và chỉ cho đúng form đã tạo ra nó: token của trang đăng ký không mở được trang đăng nhập. Vì vậy sau khi đăng ký, trang hỏi xác minh thêm một lần để đăng nhập. Khi không hỏi được Cloudflare, identity-service từ chối với mã `503 CAPTCHA_UNAVAILABLE` thay vì cho qua. Để hỏi được, identity-service được nối thêm vào mạng `edge`, mạng duy nhất ra được Internet.
+
 ## Giới hạn
 
 Các service được cập nhật lần lượt. Mỗi service ngừng khoảng 10 giây khi đến lượt, vì chỉ có một bản chạy trên một VPS; các service khác vẫn phục vụ.

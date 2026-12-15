@@ -127,6 +127,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .page { padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 4vw, 2rem); max-width: 82rem; margin: 0 auto; }
 .narrow { max-width: 28rem; }
+.captcha:empty { display: none; }
 
 /* ---- controls */
 .button {

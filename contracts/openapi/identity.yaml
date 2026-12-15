@@ -38,10 +38,30 @@ paths:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
         '422':
-          description: Password is longer than 72 bytes (PASSWORD_TOO_LONG)
+          description: >-
+            Password is longer than 72 bytes (PASSWORD_TOO_LONG), or the captcha token is
+            missing or refused (CAPTCHA_FAILED)
           content:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/CaptchaUnavailable'}
+  /api/v1/auth/captcha:
+    get:
+      tags: [Auth]
+      operationId: captchaSettings
+      summary: Whether sign-in and sign-up need a Cloudflare Turnstile token
+      security: []
+      responses:
+        '200':
+          description: The public site key, or null when there is no captcha
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [siteKey]
+                properties:
+                  siteKey: {type: [string, 'null'], example: 0x4AAAAAAA-example}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/v1/auth/login:
     post:
@@ -66,6 +86,12 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: 'shared/problem.yaml'}
+        '422':
+          description: The captcha token is missing or refused (CAPTCHA_FAILED)
+          content:
+            application/problem+json:
+              schema: {$ref: 'shared/problem.yaml'}
+        '503': {$ref: '#/components/responses/CaptchaUnavailable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/v1/auth/refresh:
     post:
@@ -159,6 +185,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
+    CaptchaUnavailable:
+      description: Cloudflare could not be asked to check the captcha (CAPTCHA_UNAVAILABLE)
+      content:
+        application/problem+json:
+          schema: {$ref: 'shared/problem.yaml'}
     BadRequest:
       description: Invalid request (VALIDATION_FAILED or INVALID_REQUEST)
       content:
@@ -178,12 +209,20 @@ components:
         email: {type: string, format: email, maxLength: 254, example: an@example.com}
         password: {type: string, format: password, minLength: 8, maxLength: 72}
         fullName: {type: string, minLength: 1, maxLength: 100, example: Nguyễn Văn An}
+        captchaToken: {$ref: '#/components/schemas/CaptchaToken'}
     LoginRequest:
       type: object
       required: [email, password]
       properties:
         email: {type: string, maxLength: 254}
         password: {type: string, format: password, maxLength: 72}
+        captchaToken: {$ref: '#/components/schemas/CaptchaToken'}
+    CaptchaToken:
+      type: string
+      maxLength: 2048
+      description: >-
+        Token from the Turnstile widget, made with the action "login" or "register". Required
+        when GET /api/v1/auth/captcha returns a site key.
     RefreshRequest:
       type: object
       required: [refreshToken]
