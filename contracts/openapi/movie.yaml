@@ -169,7 +169,7 @@ components:
         posterUrl:
           type: [string, 'null']
           maxLength: 1000
-          pattern: '^https://[^\s"'<>]+$'
+          pattern: '^https://[^\s"''<>]+$'
           description: Poster image on another site, over HTTPS. Leaving it out removes the poster.
           example: https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_buck_bunny_poster.jpg
         trailerUrl:
