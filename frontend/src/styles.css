@@ -241,6 +241,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); }
 }
 .banner-slide::before { top: 10px; }
 .banner-slide::after { bottom: 10px; }
+/* The poster, blurred and darkened, fills the slide behind the text. */
+.banner-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(28px) saturate(1.2); transform: scale(1.15); opacity: 0.45; }
+.banner-text, .banner-poster { position: relative; }
+.banner-text { text-shadow: 0 2px 14px rgba(13, 19, 48, 0.55); }
 .banner-kicker { font-weight: 600; margin-bottom: 0.5rem; }
 .banner-title {
   font-family: var(--display);
@@ -328,7 +332,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); }
 .poster-age { position: absolute; top: 0.7rem; right: 0.7rem; font-weight: 600; font-size: var(--s-1); border: 1.5px solid currentColor; padding: 0 0.35rem; }
 .poster-large { width: min(18rem, 40vw); flex-shrink: 0; }
 .poster-large .poster-title { font-size: clamp(2rem, 5vw, 3.2rem); }
+.poster-image { padding: 0; }
+.poster-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .poster-small { padding: 0.6rem; }
+.poster-small.poster-image { padding: 0; }
 .poster-small .poster-title { font-size: 1.35rem; }
 /* Where a coloured badge sits on the poster, the poster's own mark is not needed. */
 .movie-card-art .poster-age, .schedule-poster .poster-age, .movie-poster .poster-age, .banner-poster .poster-age { display: none; }
@@ -421,6 +428,16 @@ a.time-button:hover small { color: #fff; }
 .movie-poster { position: relative; background: var(--sheet); padding: 0.6rem; box-shadow: 0 2px 8px rgba(30, 42, 94, 0.12); }
 .movie-title { font-family: var(--text); font-weight: 800; font-size: clamp(var(--s3), 4vw, var(--s4)); text-transform: uppercase; }
 .movie-description { white-space: pre-line; }
+.movie-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+/* ---- trailer: a dark screening room over the page */
+.trailer { width: min(64rem, 94vw); padding: 0; border: 0; background: #0d1330; color: #fff; }
+.trailer::backdrop { background: rgba(13, 19, 48, 0.85); }
+.trailer-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0.6rem 0.6rem 1.25rem; }
+.trailer-head p { margin: 0; font-weight: 600; }
+.trailer-close { width: 2.5rem; height: 2.5rem; border: 0; background: none; color: inherit; font-size: var(--s3); line-height: 1; cursor: pointer; }
+.trailer-frame { aspect-ratio: 16 / 9; background: #000; }
+.trailer-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 /* ---- seat map: the screen glows over the room, rows fan out under it */
 .seats-head h1 span { font-family: var(--text); font-weight: 400; font-size: var(--s1); }

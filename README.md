@@ -41,7 +41,8 @@ Mật khẩu database chỉ được đọc khi tạo volume lần đầu. Đổ
 React, TypeScript và Vite, trong thư mục `frontend/`. Image `web` gồm các file đã build và một Nginx nhỏ; nó được build, quét, gắn tag và rollback cùng các service.
 
 - **Khách:** banner phim đang chiếu, tab phim đang chiếu và sắp chiếu, trang lịch chiếu theo ngày (`/lich-chieu`), chọn ghế trên sơ đồ phòng, giữ ghế 5 phút, thanh toán mô phỏng (thành công hoặc lỗi), xem vé và tiền hoàn.
-- **Quản trị viên** (`/admin`): xem ba dashboard Grafana ngay trong trang, thêm phim, rạp, phòng, suất chiếu, và hủy suất chiếu.
+- **Quản trị viên** (`/admin`): xem ba dashboard Grafana ngay trong trang, thêm phim (kèm ảnh poster và trailer YouTube), rạp, phòng, suất chiếu, và hủy suất chiếu.
+- **Poster và trailer:** poster là đường dẫn HTTPS tới ảnh ở trang khác; không có hoặc tải lỗi thì hiện poster chữ. Trailer phát bằng trình phát `youtube-nocookie.com` trong hộp thoại. CSP của trang chỉ mở thêm đúng hai thứ này.
 - Khi có lỗi, giao diện hiện **mã truy vết**. Tìm mã này trong Kibana để thấy đường đi của request.
 
 Sửa giao diện với hệ thống đang chạy bằng Docker Compose (cần Node.js 24):

@@ -84,6 +84,8 @@ function MovieForm({ movie, genres, onDone }: { movie: Movie | null; genres: Gen
       releaseDate: String(form.get('releaseDate')),
       status: form.get('status') as MovieStatus,
       genres: form.getAll('genres').map(String),
+      posterUrl: String(form.get('posterUrl')).trim() || null,
+      trailerUrl: String(form.get('trailerUrl')).trim() || null,
     };
     if (body.genres.length === 0) {
       setError(new Error('Chọn ít nhất một thể loại.'));
@@ -135,6 +137,14 @@ function MovieForm({ movie, genres, onDone }: { movie: Movie | null; genres: Gen
           </label>
         ))}
       </fieldset>
+      <label className="form-wide">
+        Ảnh poster <small>Đường dẫn https tới ảnh dọc, tỉ lệ 2:3. Để trống thì dùng poster chữ.</small>
+        <input name="posterUrl" type="url" pattern="https://.+" maxLength={1000} placeholder="https://…/poster.jpg" defaultValue={movie?.posterUrl ?? ''} />
+      </label>
+      <label className="form-wide">
+        Trailer <small>Đường dẫn YouTube, dạng youtube.com/watch?v=… hoặc youtu.be/…</small>
+        <input name="trailerUrl" type="url" pattern="https://(www\.youtube\.com/watch\?v=|youtu\.be/)[A-Za-z0-9_\-]{11}" placeholder="https://www.youtube.com/watch?v=…" defaultValue={movie?.trailerUrl ?? ''} />
+      </label>
       <label className="form-wide">
         Mô tả
         <textarea name="description" rows={4} maxLength={5000} defaultValue={movie?.description} />
