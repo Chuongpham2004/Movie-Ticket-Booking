@@ -6,7 +6,7 @@ interface Auth {
   user: Profile | null;
   /** True until a saved session has been checked. */
   loading: boolean;
-  login(email: string, password: string): Promise<Profile>;
+  login(email: string, password: string, captchaToken?: string | null): Promise<Profile>;
   logout(): Promise<void>;
 }
 
@@ -26,10 +26,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onSessionChange(() => setUser(null));
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, captchaToken?: string | null) => {
     const tokens = await api<Tokens>('/api/v1/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, captchaToken: captchaToken ?? undefined },
       auth: false,
     });
     startSession(tokens);

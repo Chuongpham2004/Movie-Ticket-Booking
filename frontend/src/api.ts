@@ -16,6 +16,8 @@ export class ApiError extends Error {
 const MESSAGES: Record<string, string> = {
   BAD_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
   EMAIL_TAKEN: 'Email này đã có tài khoản.',
+  CAPTCHA_FAILED: 'Bước xác minh chưa đạt. Hoàn thành ô xác minh rồi thử lại.',
+  CAPTCHA_UNAVAILABLE: 'Chưa kiểm tra được bước xác minh lúc này. Thử lại sau ít phút.',
   SEAT_TAKEN: 'Có ghế vừa được người khác giữ. Hãy chọn ghế khác.',
   SHOWTIME_STARTED: 'Suất chiếu đã bắt đầu.',
   SHOWTIME_CANCELLED: 'Suất chiếu này đã bị hủy.',
