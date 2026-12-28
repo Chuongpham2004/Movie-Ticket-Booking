@@ -50,7 +50,7 @@ Một lần merge mất khoảng 11 phút mới lên VPS, có lần 15 phút: CI
 | 16 | Thấy bản mới chậm, rollback | 8.6 |
 | 20 | Kết | |
 
-Phải khôi phục payment-service **trước phút 10**. Từ khoảng phút 11 CD thay từng service, mỗi service ngừng khoảng 10 giây, nên không đặt vé trong lúc đó.
+Phải khôi phục payment-service **trước phút 10**. Từ khoảng phút 11 CD thay từng service, mỗi service ngừng khoảng 15–20 giây, nên không đặt vé trong lúc đó.
 
 ### Phút 0: kiến trúc
 
@@ -112,7 +112,7 @@ Trên máy, chạy `python infra/scripts/risk-test.py` (khoảng 50 giây) và g
    ```
 
    Mỗi request mất hơn 1,5 giây. Dashboard **Từng service** → movie-service: p95 vượt 1 giây.
-2. GitHub → Actions → **Rollback** → `previous`. Mất khoảng 4 phút.
+2. GitHub → Actions → **Rollback** → `previous`. Mất hơn 3 phút; movie-service được thay sau khoảng 1 phút 45 giây, nên trang hết chậm trước khi workflow xong. Vài dòng `502` lúc đó là service đang được thay.
 3. Trong lúc chờ, mở lần chạy đã tập hôm trước: bản lỗi bị `nginx -t` từ chối và hệ thống **tự** quay về.
 4. Chạy lại lệnh ở bước 1: thời gian trở lại bình thường. `history.log` có dòng deploy bản cũ.
 

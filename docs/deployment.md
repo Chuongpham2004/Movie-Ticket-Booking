@@ -137,4 +137,4 @@ Mỗi token chỉ dùng được một lần, và chỉ cho đúng form đã t�
 
 ## Giới hạn
 
-Các service được cập nhật lần lượt. Mỗi service ngừng khoảng 10 giây khi đến lượt, vì chỉ có một bản chạy trên một VPS; các service khác vẫn phục vụ.
+Các service được cập nhật lần lượt. Mỗi service ngừng khoảng 15–20 giây khi đến lượt, vì chỉ có một bản chạy trên một VPS; các service khác vẫn phục vụ.
