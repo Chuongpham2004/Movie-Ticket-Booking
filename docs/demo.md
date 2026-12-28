@@ -27,6 +27,8 @@ Một lần merge mất khoảng 11 phút mới lên VPS, có lần 15 phút: CI
    - **PR đỏ:** trong `BookingSagaIntegrationTests` đổi `210_000` thành `200_000`.
    - **PR chậm:** thêm `Thread.sleep(1500)` vào đầu `MovieController.search` (method cần `throws InterruptedException`). CI phải xanh.
 
+5. **Chạy lại CI của hai PR trong ngày demo** (Actions → Re-run all jobs). Trivy cập nhật danh sách lỗ hổng mỗi ngày, nên một PR hôm qua xanh hôm nay có thể đỏ dù code không đổi. Ngày 28/12/2026 đã gặp đúng chuyện này với Tomcat (CVE-2026-118028).
+
 ## Trước giờ demo 15 phút
 
 - Bật Kibana trên VPS. Mở SSH tunnel tới cổng 5601 và 8025.
