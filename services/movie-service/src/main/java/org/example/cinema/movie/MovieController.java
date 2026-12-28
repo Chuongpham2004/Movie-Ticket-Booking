@@ -33,7 +33,9 @@ class MovieController {
       @RequestParam(required = false) String title,
       @RequestParam(required = false) String genre,
       @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
-      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+      @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size)
+      throws InterruptedException {
+    Thread.sleep(1500);
     return movies.search(status, title, genre, page, size);
   }
 
