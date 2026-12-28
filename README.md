@@ -68,7 +68,7 @@ Grafana hiện trong trang quản trị nếu phần giám sát đang chạy (xe
 | payment | `/api/v1/payments` | Thanh toán mô phỏng, hoàn tiền |
 | notification | Không có API | Gửi email vé |
 
-Kiến trúc và lý do chọn: [docs/architecture.md](docs/architecture.md). Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md). Kịch bản demo: [docs/demo.md](docs/demo.md).
+Kiến trúc và lý do chọn: [docs/architecture.md](docs/architecture.md). Cách các service phối hợp khi đặt vé: [docs/saga.md](docs/saga.md). Kiểm thử rủi ro: [docs/risks.md](docs/risks.md). Kịch bản demo: [docs/demo.md](docs/demo.md).
 
 Client luôn đi qua Nginx. Mỗi service tự kiểm tra JWT bằng khóa công khai của identity.
 
@@ -95,6 +95,8 @@ Chọn **monorepo** vì dự án nhỏ, hợp đồng và hạ tầng thay đổ
 | `./gradlew integrationTest` | Test với PostgreSQL và RabbitMQ thật (Testcontainers) |
 | `./gradlew spotlessApply` | Tự sửa định dạng code |
 | `bash infra/scripts/e2e-test.sh http://localhost:8080` | Chạy Postman collection; có tạo dữ liệu, không dùng cho production |
+| `python infra/scripts/risk-test.py` | Kiểm sáu rủi ro kỹ thuật của đề cương; chỉ dùng trên máy |
+| `python infra/scripts/demo-showtimes.py URL --days 3` | Tạo suất chiếu cho những ngày tới |
 | `python infra/scripts/resilience-test.py` | Làm hỏng từng service giữa lúc đặt vé; chỉ dùng trên máy |
 | `bash infra/scripts/scan-images.sh` | Quét lỗ hổng image bằng Trivy |
 

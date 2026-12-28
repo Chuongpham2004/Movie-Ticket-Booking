@@ -1,40 +1,75 @@
 # Kịch bản demo
 
-Sáu kịch bản bắt buộc trong mục 8 của đề cương. Chuẩn bị trước buổi demo:
+Sáu kịch bản bắt buộc ở mục 8 của đề cương, xếp trong khoảng 21 phút. Bảng rủi ro ở mục 9: [risks.md](risks.md).
 
-- Mở sẵn: trang web (<https://chieubong.tech>), tab GitHub Actions, Kibana và Mailpit qua SSH tunnel (xem [observability.md](observability.md)).
-- Đăng nhập trang web bằng tài khoản quản trị (`ADMIN_EMAIL` trong `~/cinema/.env`) ở một cửa sổ, và tài khoản khách ở cửa sổ ẩn danh.
-- Bật Kibana trước khoảng một phút, vì nó khởi động chậm.
+Một lần merge mất khoảng 11 phút mới lên VPS, có lần 15 phút: CI và đẩy image 7 phút, deploy 4 phút. Vì vậy PR được merge sớm, và phần khác diễn ra trong lúc chờ.
 
-## 1. CI chặn thay đổi không đạt
+## Diễn tập trước một ngày
 
-1. Tạo nhánh, sửa một assertion cho sai, ví dụ trong `BookingSagaIntegrationTests` đổi `210_000` thành `200_000`.
-2. Mở Pull Request. Job **Build and test** đỏ, **ci-gate** đỏ, nút merge bị khóa vì `main` bắt buộc `ci-gate`.
-3. Mở artifact `test-reports` để chỉ ra test nào hỏng.
-4. Sửa lại, push: mọi job xanh, PR merge được.
+1. **Tạo suất chiếu.** Trang chỉ bán suất chưa bắt đầu. Xem trước rồi tạo:
 
-## 2. Merge, build image, đẩy GHCR, deploy
+   ```bash
+   python infra/scripts/demo-showtimes.py https://chieubong.tech --days 3 --dry-run
+   python infra/scripts/demo-showtimes.py https://chieubong.tech --days 3
+   ```
 
-1. Merge một PR vào `main`.
-2. Workflow **CD** chạy lại toàn bộ CI, rồi đẩy image gắn tag `sha-<commit>` lên GHCR (trang Packages của repo).
-3. Job **Deploy** backup database, chạy bản mới, chạy smoke test trên VPS, rồi kiểm tra địa chỉ công khai và chứng chỉ.
-4. Trên VPS: `cat ~/cinema/releases/history.log` cho thấy bản vừa deploy.
+   Script hỏi access token của quản trị viên; cách lấy ghi ở đầu file.
+2. **Tải Kibana về VPS** (khoảng 2,6 GB, chỉ một lần), rồi bật thử:
 
-## 3. Request nghiệp vụ làm metrics thay đổi
+   ```bash
+   cd ~/cinema
+   alias mon='docker compose --env-file .env -f infra/monitoring/compose.yaml --profile kibana'
+   mon pull kibana && mon up -d --wait kibana kibana-setup
+   ```
 
-1. Trang quản trị → **Hệ thống** → tab **Đặt vé và saga**, chọn khoảng 15 phút.
-2. Ở cửa sổ khách: chọn phim, giữ ghế, thanh toán. Làm thêm một lần chọn **Giả lập thanh toán lỗi**.
-3. Trong vòng khoảng 10 giây, biểu đồ booking theo trạng thái tăng ở `confirmed` và `payment_failed`.
-4. Muốn thấy tranh ghế: hai cửa sổ cùng chọn một ghế rồi cùng bấm giữ. Một bên nhận thông báo ghế đã có người, và biểu đồ tranh ghế tăng.
+3. **Tập rollback tự động** và giữ link lần chạy làm minh chứng. Tạo PR đổi `ssl_protocols TLSv1.2 TLSv1.3;` thành `ssl_protocols TLSv1.4;` trong `infra/nginx/https/server.conf`, rồi merge. CI chỉ chạy HTTP nên vẫn xanh; trên VPS `nginx -t` từ chối. Kết quả cần thấy: job Deploy đỏ, có dòng `Going back to sha-...`, `history.log` thêm `failed` và `restored`, trang vẫn chạy. Sau đó merge PR revert.
+4. **Chuẩn bị hai PR**, chưa merge:
+   - **PR đỏ:** trong `BookingSagaIntegrationTests` đổi `210_000` thành `200_000`.
+   - **PR chậm:** thêm `Thread.sleep(1500)` vào đầu `MovieController.search` (method cần `throws InterruptedException`). CI phải xanh.
 
-## 4. Tìm mọi log của một request bằng Correlation ID
+5. **Chạy lại CI của hai PR trong ngày demo** (Actions → Re-run all jobs). Trivy cập nhật danh sách lỗ hổng mỗi ngày, nên một PR hôm qua xanh hôm nay có thể đỏ dù code không đổi. Ngày 28/12/2026 đã gặp đúng chuyện này với Tomcat (CVE-2026-118028).
 
-1. Làm một thao tác lỗi trên trang web, ví dụ giữ ghế vừa bị người khác giữ. Thông báo lỗi có dòng **Mã truy vết**.
-2. Hoặc lấy mã của một request thành công trong DevTools → Network → header `X-Correlation-ID` của `POST /api/v1/payments/.../confirm`.
-3. Kibana → Discover: `correlationId : "<mã>"`, thêm cột `compose_service` và `message`.
-4. Với lần thanh toán sẽ thấy: nginx → payment → booking (nhận `payment.succeeded`) → notification (gửi email vé).
+## Trước giờ demo 15 phút
 
-## 5. Một service ngừng: cảnh báo, phân tích, khôi phục
+- Bật Kibana trên VPS. Mở SSH tunnel tới cổng 5601 và 8025.
+- Mở sẵn các tab: trang web (khách, cửa sổ ẩn danh), trang quản trị → **Hệ thống**, GitHub Actions, hai PR, Kibana, Mailpit, terminal SSH.
+- Trên máy: bật hệ thống, chạy `e2e-test.sh` một lần để `risk-test.py` có suất để thử. Đóng bớt ứng dụng, vì cả hệ thống cần khoảng 3 GB RAM.
+- Đặt thử một vé trên trang thật.
+
+## Trình tự
+
+| Phút | Việc | Mục đề cương |
+|---|---|---|
+| 0 | Giới thiệu kiến trúc | 5 |
+| 2 | PR đỏ bị chặn | 8.1 |
+| 4 | Merge PR chậm, để CD chạy | 8.2 |
+| 4:30 | Dừng payment-service, chờ cảnh báo, khôi phục | 8.5 |
+| 9 | Đặt vé, xem metrics, tìm log theo mã truy vết | 8.3, 8.4 |
+| 11 | Chạy bài kiểm rủi ro trên máy | 9 |
+| 15 | Bản mới đã lên VPS | 8.2 |
+| 16 | Thấy bản mới chậm, rollback | 8.6 |
+| 20 | Kết | |
+
+Phải khôi phục payment-service **trước phút 10**. Từ khoảng phút 11 CD thay từng service, mỗi service ngừng khoảng 10 giây, nên không đặt vé trong lúc đó.
+
+### Phút 0: kiến trúc
+
+Mở sơ đồ trong [architecture.md](architecture.md). Nói ba ý: mỗi service một database; đặt vé là saga do booking điều phối; sự kiện đi qua outbox nên RabbitMQ ngừng cũng không mất.
+
+### Phút 2: CI chặn thay đổi không đạt
+
+1. Mở PR đỏ: **Build and test** đỏ, **ci-gate** đỏ, nút merge bị khóa.
+2. Mở artifact `test-reports`, chỉ ra test hỏng.
+
+> "Test giữ đúng số tiền của đơn. Đổi sai một con số là không merge được."
+
+### Phút 4: merge
+
+Merge PR chậm. Mở workflow **CD** vừa chạy, rồi chuyển sang phần tiếp theo.
+
+> "Bản này có một lỗi mà test không thấy. Em sẽ quay lại khi nó lên máy chủ."
+
+### Phút 4:30: một service ngừng
 
 ```bash
 cd ~/cinema
@@ -42,38 +77,67 @@ alias dc='docker compose --env-file .env -f infra/compose/compose.yaml -f infra/
 dc stop payment-service
 ```
 
-1. Khách vẫn giữ được ghế, nhưng bấm thanh toán nhận lỗi `502`. Ghế tự nhả sau 5 phút.
-2. Dashboard **Tổng quan**: số service đang chạy giảm còn 6. Sau khoảng một phút có cảnh báo **ServiceDown**, email cảnh báo đến Mailpit.
-3. Kibana: lọc `compose_service : "nginx"` và `http.response.status_code : 502` để thấy request nào bị ảnh hưởng.
-4. Khôi phục: `dc start payment-service`. Sự kiện `payment.create` dồn trong RabbitMQ được xử lý ngay; cảnh báo tự tắt và có email báo đã hết.
+1. Ở cửa sổ khách: giữ ghế vẫn được, bấm thanh toán nhận lỗi. Chép lại **Mã truy vết**.
+2. Dashboard **Tổng quan**: còn 6/7 service.
+3. Trong lúc chờ, Kibana lọc `compose_service : "nginx" and http.response.status_code : 502`.
+4. Sau khoảng một phút rưỡi: cảnh báo **ServiceDown** trên dashboard, email trong Mailpit.
+5. `dc start payment-service`, chờ khoảng 20 giây. Thanh toán lại booking đang giữ: thành công.
 
-Diễn tập tự động trên máy: `python infra/scripts/resilience-test.py`.
+> "Khách không mất ghế, vì booking giữ dữ liệu riêng và lệnh tạo thanh toán nằm chờ trong RabbitMQ."
 
-## 6. Deploy một bản lỗi có kiểm soát rồi rollback
+### Phút 9: metrics và mã truy vết
 
-**Rollback tự động.** Lỗi chỉ lộ ra trên VPS, CI không bắt được:
+1. Khách đặt một vé thành công, và một vé chọn **Giả lập thanh toán lỗi**. Dashboard **Đặt vé và saga** tăng sau 15–30 giây.
+2. DevTools → Network → request `POST /api/v1/payments/.../confirm` → chép header `X-Correlation-ID`.
+3. Kibana → Discover: `correlationId : "<mã>"`, cột `compose_service` và `message`. Thấy đường đi nginx → payment → booking → notification.
 
-1. Tạo PR sửa `infra/nginx/https/server.conf`, ví dụ đổi `ssl_protocols TLSv1.2 TLSv1.3;` thành `ssl_protocols TLSv1.4;`. CI chỉ chạy HTTP nên vẫn xanh.
-2. Merge. Trên VPS, `nginx -t` báo lỗi, script deploy bật lại bản đang chạy, và job Deploy đỏ với dòng `Going back to sha-...`.
-3. `history.log` có thêm hai dòng: `failed` cho bản mới, rồi `restored` cho bản cũ. Trang web vẫn chạy suốt quá trình, vì các service chưa bị thay.
-4. Revert PR đó.
+### Phút 11: rủi ro kỹ thuật
 
-**Rollback bằng tay.** Lỗi lọt qua test nhưng metrics thấy được:
+Trên máy, chạy `python infra/scripts/risk-test.py` (khoảng 50 giây) và giải thích từng mục khi nó hiện ra. Nếu còn thời gian, mở bảng trong [risks.md](risks.md).
 
-1. Tạo PR thêm `Thread.sleep(1500)` vào đầu `MovieController.search`. Test vẫn xanh vì không test nào đo thời gian.
-2. Merge, rồi tạo lưu lượng liên tục trong vài phút:
+> "30 người bấm cùng lúc vào một ghế: đúng một người được, 29 người nhận thông báo ghế đã có người."
+
+### Phút 15: bản mới trên VPS
+
+1. CD xanh: smoke test chạy trên VPS ở bước cuối của job Deploy.
+2. Trang Packages của repo: image gắn tag `sha-<commit>`.
+3. `tail -3 ~/cinema/releases/history.log`.
+
+### Phút 16: rollback
+
+1. Tạo lưu lượng:
 
    ```bash
-   while true; do curl -s -o /dev/null https://chieubong.tech/api/v1/movies; sleep 1; done
+   for i in $(seq 60); do curl -s -o /dev/null -w '%{time_total}\n' https://chieubong.tech/api/v1/movies; sleep 1; done
    ```
 
-   Dashboard **Từng service** cho thấy p95 của movie-service vượt 1 giây; sau 5 phút có cảnh báo **SlowRequests**.
-3. GitHub → Actions → **Rollback** → `previous`. Thời gian phản hồi trở lại bình thường.
-4. Revert PR đó để lần deploy sau không mang lỗi quay lại.
+   Mỗi request mất hơn 1,5 giây. Dashboard **Từng service** → movie-service: p95 vượt 1 giây.
+2. GitHub → Actions → **Rollback** → `previous`. Mất khoảng 4 phút.
+3. Trong lúc chờ, mở lần chạy đã tập hôm trước: bản lỗi bị `nginx -t` từ chối và hệ thống **tự** quay về.
+4. Chạy lại lệnh ở bước 1: thời gian trở lại bình thường. `history.log` có dòng deploy bản cũ.
 
-## Ngoài sáu kịch bản: hủy suất chiếu
+> "Có hai lớp: lỗi smoke test thấy được thì tự quay về, lỗi chỉ metrics thấy được thì bấm một nút."
+
+**Sau buổi demo:** revert PR chậm, nếu không lần deploy sau lại mang lỗi lên.
+
+## Khi có trục trặc
+
+| Trục trặc | Làm gì |
+|---|---|
+| CD chậm hơn 11 phút | Kéo dài phần rủi ro và hỏi đáp; mở lần chạy CD trước đó để giải thích từng bước |
+| Mất mạng hoặc VPS lỗi | Demo trên máy: `http://localhost:8080`, có đủ đặt vé, Mailpit và `risk-test.py` |
+| Kibana không lên | `docker logs` lọc theo mã truy vết: `dc logs --since 10m \| grep <mã>` |
+| Cảnh báo chưa đến | Chờ đủ hai phút; xem trạng thái ở Prometheus cổng 9090, mục Alerts |
+
+## Câu hỏi thường gặp
+
+- **Sao không khóa ghế bằng Redis?** PostgreSQL đã khóa được từng dòng trong cùng transaction với booking, không thêm một chỗ có thể lệch dữ liệu.
+- **Thanh toán xong đúng lúc hết hạn thì sao?** Ghế còn giữ thì khách được vé. Ghế đã nhả thì hoàn tiền, không lấy lại ghế.
+- **Sự kiện gửi hai lần?** Mã sự kiện nằm trong `processed_message`, và saga chỉ đổi trạng thái khi đang ở đúng bước.
+- **Điểm yếu còn lại?** Một VPS và một PostgreSQL nên hỏng là ngừng hết; backup nằm cùng ổ đĩa; email cảnh báo nằm trên chính máy đang được theo dõi.
+
+## Nếu thầy muốn xem thêm: hủy suất chiếu
 
 1. Khách mua vé cho một suất.
 2. Quản trị viên: **Suất chiếu** → **Hủy suất** → xác nhận.
 3. Vé của khách đổi sang **Suất chiếu bị hủy**, rồi **Đã hoàn tiền** sau khoảng một giây. Email báo hủy đến Mailpit.
-4. Kibana theo Correlation ID của lần hủy thấy: schedule → booking → payment → booking → notification.
