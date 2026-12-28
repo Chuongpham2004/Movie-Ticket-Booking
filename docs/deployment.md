@@ -43,7 +43,7 @@ Rollback không đổi lại cấu trúc database. Vì vậy mỗi migration ph�
 
 ## HTTPS
 
-Trang chạy tại <https://chieubong.tech>. DNS nằm ở Cloudflare: hai bản ghi A, `chieubong.tech` và `www.chieubong.tech`, trỏ về IP của VPS, để chế độ **DNS only**. Proxy của Cloudflare đang tắt, nên Let's Encrypt kiểm tra thẳng VPS qua cổng 80.
+Trang chạy tại <https://chieubong.tech>. DNS nằm ở Cloudflare: hai bản ghi A, `chieubong.tech` và `www.chieubong.tech`, trỏ về IP của VPS, để chế độ **Proxied**: khách đi qua Cloudflare, và VPS chỉ nhận kết nối từ Cloudflare (xem phần proxy bên dưới).
 
 Container `certbot` xin chứng chỉ Let's Encrypt cho cả hai tên, hạn 90 ngày, và tự gia hạn khi còn 30 ngày. Nginx tự nạp chứng chỉ mới trong vòng 30 giây. Prometheus báo **CertificateExpiring** khi chứng chỉ còn dưới hai ngày.
 
@@ -51,9 +51,9 @@ Mọi địa chỉ khác đều dẫn về một chỗ:
 
 | Truy cập | Kết quả |
 |---|---|
-| `http://` bất kỳ, kể cả bằng IP | Chuyển sang `https://chieubong.tech` |
+| `http://` với tên miền | Chuyển sang `https://chieubong.tech` |
 | `https://www.chieubong.tech` | Chuyển sang `https://chieubong.tech` |
-| `https://<IP>` | Trình duyệt cảnh báo, vì chứng chỉ chỉ có tên miền |
+| `https://<IP>` | Bị cắt kết nối, vì `CLOUDFLARE_ONLY` đang bật |
 
 Khi variable `PUBLIC_DOMAIN` trống, hệ thống quay về chứng chỉ cấp cho địa chỉ IP, hạn khoảng sáu ngày. Rollback về một bản trước ngày có tên miền cũng vậy: chứng chỉ tên miền vẫn dùng được đến khi certbot của bản cũ gia hạn chứng chỉ IP và ghi đè nó, sau vài ngày.
 

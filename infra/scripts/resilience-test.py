@@ -36,7 +36,8 @@ def wait(f,what,s=90):
 u=f'chaos-{uuid.uuid4().hex[:8]}@example.com'
 call('POST','/auth/register',{'email':u,'password':'chaos-password','fullName':'Chaos'})
 T=call('POST','/auth/login',{'email':u,'password':'chaos-password'})[1]['accessToken']
-show=sql('booking','select showtime_id from showtime_seat group by 1 order by count(*) filter (where status=\'AVAILABLE\') desc limit 1')
+show=sql('booking',"select t.showtime_id from showtime_seat t join showtime s on s.id=t.showtime_id where s.starts_at>now()+interval '1 hour' and not s.cancelled group by 1 order by count(*) filter (where t.status='AVAILABLE') desc limit 1")
+assert show,'no showtime on sale: run infra/scripts/e2e-test.sh first'
 free=lambda:[s['seatId'] for s in call('GET',f'/showtimes/{show}/seats')[1] if s['available']]
 def hold():
     c,b=call('POST','/bookings',{'showtimeId':show,'seatIds':[free()[0]]},T,uuid.uuid4().hex); assert c==201,(c,b); return b['id']
