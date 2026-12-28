@@ -2,10 +2,8 @@ package org.example.cinema.booking;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.UUID;
+import java.util.*;
+
 import org.example.cinema.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,4 +101,8 @@ class BookingService {
   private static ApiException showtimeNotFound() {
     return ApiException.notFound("SHOWTIME_NOT_FOUND", "Showtime does not exist");
   }
+
+    public Collection<Object> searchByName(UUID uuid, String name) {
+        return null;
+    }
 }
