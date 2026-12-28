@@ -59,4 +59,9 @@ class MovieController {
   List<Genre> genres() {
     return movies.genres();
   }
+
+  @GetMapping("/genres/demo")
+  List<Genre> demo() {
+    return movies.genres();
+  }
 }
