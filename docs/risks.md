@@ -18,7 +18,7 @@ Hai script Python sửa dữ liệu và dừng container, nên chỉ chạy trê
 | 2. Ghế không được giải phóng khi thanh toán thất bại | Saga nhả ghế khi có `payment.failed`; bộ quét nhả ghế quá hạn | Cho thanh toán lỗi; đẩy hạn giữ ghế về hiện tại | Ghế trống lại sau 1 giây; trả tiền sau đó nhận `409` |
 | 3. Sự kiện thanh toán đến trễ hoặc lặp | Bảng `processed_message`, saga kiểm tra trạng thái, hoàn tiền khi ghế đã nhả | Phát lại `payment.succeeded` cùng mã và khác mã; phát sự kiện sau khi booking hết hạn | Một vé, một email; tiền trễ được hoàn, ghế không bị lấy lại |
 | 4. Lộ secret hoặc thông tin nhạy cảm | `.env` không vào Git, GitHub Secrets, log không ghi token và email | Tìm 16 giá trị bí mật trong log của mọi container; gitleaks quét toàn bộ lịch sử commit; tìm 13 secret trong log của VPS | Không thấy giá trị nào |
-| 5. Không kiểm tra sau triển khai | `deploy.sh` chạy smoke test, lỗi thì quay về bản trước | Chạy smoke test khi hệ thống khỏe và khi movie-service ngừng | Đạt 18 mục khi khỏe, báo lỗi khi hỏng |
+| 5. Không kiểm tra sau triển khai | `deploy.sh` chạy smoke test, lỗi thì quay về bản trước | Chạy smoke test khi hệ thống khỏe và khi movie-service ngừng; deploy một bản lỗi thật lên VPS | Đạt 18 mục khi khỏe, báo lỗi khi hỏng; VPS tự quay về bản trước sau 12 giây |
 | 6. Dashboard không phản ánh hệ thống thực | Mọi panel đọc Prometheus | So số Prometheus đếm được với số việc script đã làm; chạy mọi truy vấn trên VPS | Khớp chính xác; 34/34 panel đọc Prometheus |
 
 `risk-test.py`: 34 mục đạt, 0 lỗi, 47 giây. `resilience-test.py`: mọi mục đạt.
@@ -28,11 +28,12 @@ Kiểm thêm trong cùng ngày:
 - Collection Postman: 54 phép kiểm đạt.
 - Cảnh báo thật trên máy: dừng `cinema-service`, **ServiceDown** nổ sau 92 giây, email đến Mailpit sau 106 giây.
 - Diễn tập khôi phục trên VPS với bản backup mới nhất: đủ bảy database, 8 giây.
+- Rollback tự động trên VPS: PR #17 cố ý đặt `ssl_protocols` thành giá trị `TLSv1.4` không tồn tại. CI xanh, nhưng `nginx -t` trên VPS từ chối; `history.log` ghi `failed` lúc 04:04:36 UTC và `restored` lúc 04:04:48 UTC. Trang được gọi thử 95 lần trong suốt [lần chạy CD đó](https://github.com/Chuongpham2004/Movie-Ticket-Booking/actions/runs/52220742333), lần nào cũng trả `200`. PR #18 hoàn tác bản lỗi.
 
 ## Những gì bài kiểm chưa chứng minh
 
 - Hạn giữ ghế 5 phút được đẩy sớm bằng SQL, không chờ đủ 5 phút.
 - Trong `risk-test.py`, sự kiện trả tiền trễ được phát tay. `resilience-test.py` tạo lại tình huống này bằng cách dừng booking và RabbitMQ thật.
-- Rollback tự động trên VPS chưa từng xảy ra thật: `history.log` chỉ có dòng `deployed`. Cần diễn tập trước buổi demo, xem [demo.md](demo.md#diễn-tập-trước-một-ngày).
+- Buổi tập rollback chỉ thử một cấu hình bị chặn trước khi service nào được thay. Trường hợp service mới đã chạy rồi mới hỏng, và rollback bằng tay qua workflow **Rollback**, chưa thử trên VPS.
 - `restore.sh --apply` chưa chạy trên VPS.
 - Đây không phải kiểm thử tải: 30 request cùng lúc đủ để kiểm khóa ghế, không cho biết hệ thống chịu được bao nhiêu khách.
