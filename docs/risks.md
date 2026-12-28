@@ -29,11 +29,13 @@ Kiểm thêm trong cùng ngày:
 - Cảnh báo thật trên máy: dừng `cinema-service`, **ServiceDown** nổ sau 92 giây, email đến Mailpit sau 106 giây.
 - Diễn tập khôi phục trên VPS với bản backup mới nhất: đủ bảy database, 8 giây.
 - Rollback tự động trên VPS: PR #17 cố ý đặt `ssl_protocols` thành giá trị `TLSv1.4` không tồn tại. CI xanh, nhưng `nginx -t` trên VPS từ chối; `history.log` ghi `failed` lúc 04:04:36 UTC và `restored` lúc 04:04:48 UTC. Trang được gọi thử 95 lần trong suốt [lần chạy CD đó](https://github.com/Chuongpham2004/Movie-Ticket-Booking/actions/runs/52220742333), lần nào cũng trả `200`. PR #18 hoàn tác bản lỗi.
+- Rollback bằng tay trên VPS: chạy workflow **Rollback** với `previous`, [xong sau 3 phút 11 giây](https://github.com/Chuongpham2004/Movie-Ticket-Booking/actions/runs/52230889677). Gọi thử khoảng 2 giây một lần: trang chủ không ngừng; phim và rạp trả `502` khoảng 15–17 giây, lịch chiếu khoảng 18–20 giây, khi service đó đến lượt thay.
 
 ## Những gì bài kiểm chưa chứng minh
 
 - Hạn giữ ghế 5 phút được đẩy sớm bằng SQL, không chờ đủ 5 phút.
 - Trong `risk-test.py`, sự kiện trả tiền trễ được phát tay. `resilience-test.py` tạo lại tình huống này bằng cách dừng booking và RabbitMQ thật.
-- Buổi tập rollback chỉ thử một cấu hình bị chặn trước khi service nào được thay. Trường hợp service mới đã chạy rồi mới hỏng, và rollback bằng tay qua workflow **Rollback**, chưa thử trên VPS.
+- Buổi tập rollback chỉ thử một cấu hình bị chặn trước khi service nào được thay. Trường hợp service mới đã chạy rồi mới hỏng chưa thử trên VPS.
+- Lần rollback bằng tay chuyển giữa hai bản có code giống nhau, nên chỉ chứng minh cơ chế và thời gian. Thời gian ngừng của đặt vé, thanh toán và đăng nhập chưa đo riêng.
 - `restore.sh --apply` chưa chạy trên VPS.
 - Đây không phải kiểm thử tải: 30 request cùng lúc đủ để kiểm khóa ghế, không cho biết hệ thống chịu được bao nhiêu khách.
