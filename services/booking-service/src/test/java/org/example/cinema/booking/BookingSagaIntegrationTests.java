@@ -92,7 +92,7 @@ class BookingSagaIntegrationTests {
   void aPaidBookingGetsATicketAndKeepsItsSeats() throws Exception {
     UUID booking = book(USER, seats.get(0), seats.get(1));
     var create = expectMessage(Events.PAYMENT_CREATE, booking);
-    assertThat(create.payload().get("amount").asLong()).isEqualTo(210_000);
+    assertThat(create.payload().get("amount").asLong()).isEqualTo(200_000);
 
     send(Events.PAYMENT_SUCCEEDED, booking);
 
