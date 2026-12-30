@@ -68,6 +68,8 @@ class MovieApiIntegrationTests {
 
     mvc.perform(get("/api/v1/movies").param("title", "LOVE").param("status", "NOW_SHOWING"))
         .andExpect(jsonPath("$.items[*].title", contains("100% Love")));
+    mvc.perform(get("/api/v1/movies").param("title", "  robot "))
+        .andExpect(jsonPath("$.items[*].title", contains("Robot")));
     mvc.perform(get("/api/v1/movies").param("title", "%"))
         .andExpect(jsonPath("$.items[*].title", contains("100% Love")));
     mvc.perform(get("/api/v1/movies").param("genre", "SCI_FI"))

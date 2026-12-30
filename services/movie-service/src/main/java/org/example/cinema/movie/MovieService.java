@@ -22,7 +22,7 @@ class MovieService {
   }
 
   MoviePage search(MovieStatus status, String title, String genre, int page, int size) {
-    return movies.search(status, title, genre, page, size);
+    return movies.search(status, title == null ? null : title.strip(), genre, page, size);
   }
 
   List<Genre> genres() {
