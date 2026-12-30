@@ -4,17 +4,48 @@ on:
   pull_request:
   # cd.yml runs the same checks for main.
   workflow_call:
+    outputs:
+      components:
+        description: Images that were built, separated by spaces
+        value: ${{ jobs.plan.outputs.components }}
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: Find what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      components: ${{ steps.plan.outputs.components }}
+      tasks: ${{ steps.plan.outputs.tasks }}
+      system: ${{ steps.plan.outputs.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Sign in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Compare with the images in the registry
+        id: plan
+        run: |
+          bash infra/scripts/plan-build.sh "ghcr.io/${GITHUB_REPOSITORY,,}" >plan.txt
+          cat plan.txt
+          cat plan.txt >>"$GITHUB_OUTPUT"
+
   verify:
     name: Build and test
+    needs: plan
+    if: needs.plan.outputs.tasks != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -27,7 +58,11 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Format, unit tests, integration tests, coverage
-        run: ./gradlew check bootJar --continue
+        env:
+          TASKS: ${{ needs.plan.outputs.tasks }}
+        run: |
+          read -ra tasks <<<"$TASKS"
+          ./gradlew "${tasks[@]}" --continue
       - name: Keep test and coverage reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,23 +108,43 @@ jobs:
 
   images:
     name: Images, scan and smoke test
-    needs: verify
+    needs: [plan, verify]
+    # Also without a changed service: the configuration under infra/ is tested here.
+    if: >-
+      !cancelled() && needs.plan.outputs.system == 'true' &&
+      contains(fromJSON('["success", "skipped"]'), needs.verify.result)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       COMPOSE_FILE: infra/compose/compose.yaml
+      COMPONENTS: ${{ needs.plan.outputs.components }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.verify.result == 'success'
         with:
           name: jars
           path: services
-      - name: Build images from the tested jars
-        run: bash infra/scripts/build-images.sh
-      - name: Scan images with Trivy
-        run: bash infra/scripts/scan-images.sh
+      - name: Build the changed images
+        if: env.COMPONENTS != ''
+        run: |
+          read -ra components <<<"$COMPONENTS"
+          bash infra/scripts/build-images.sh "${components[@]}"
+      - name: Scan the changed images with Trivy
+        if: env.COMPONENTS != ''
+        run: |
+          read -ra components <<<"$COMPONENTS"
+          bash infra/scripts/scan-images.sh "${components[@]}"
+      - name: Sign in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Pull the unchanged images
+        run: |
+          read -ra components <<<"$COMPONENTS"
+          bash infra/scripts/pull-unchanged.sh "ghcr.io/${GITHUB_REPOSITORY,,}" "${components[@]}"
       - name: Start the system
         run: |
           bash infra/scripts/init-env.sh
@@ -103,11 +158,13 @@ jobs:
           export PATH="$RUNNER_TEMP/npm/bin:$PATH"
           bash infra/scripts/e2e-test.sh http://localhost:8080
       - name: Save the tested images for deployment
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && env.COMPONENTS != ''
         run: |
-          docker image ls --format '{{.Repository}}:{{.Tag}}' 'cinema/*' | xargs docker save | gzip -1 >images.tar.gz
+          read -ra components <<<"$COMPONENTS"
+          images=("${components[@]/#/cinema/}")
+          docker save "${images[@]/%/:local}" | gzip -1 >images.tar.gz
       - name: Keep the tested images
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && env.COMPONENTS != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images
@@ -119,7 +176,7 @@ jobs:
         if: failure()
         run: docker compose logs --tail 200
       - name: Keep scan reports
-        if: always()
+        if: always() && env.COMPONENTS != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-reports
@@ -129,12 +186,13 @@ jobs:
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [verify, static, images]
+    needs: [plan, verify, static, images]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require every job to succeed
+      # A job is only skipped when "plan" found nothing for it, or when a job before it failed.
+      - name: Require that no job failed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ]; done
+          for result in $RESULTS; do [[ "$result" == success || "$result" == skipped ]]; done

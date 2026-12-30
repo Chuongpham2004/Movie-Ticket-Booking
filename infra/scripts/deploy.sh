@@ -83,6 +83,19 @@ write_origin_access() {
 
 images_of() { tar -xzOf "releases/$1.tgz" images.txt; }
 
+# Every component has its own tag, so Compose only replaces the containers whose image changed.
+# Releases from before that only read IMAGE_TAG; their images all have the release's name as tag.
+set_image_tags() {
+  local image name
+  set_setting IMAGE_TAG "$1"
+  for image in $(images_of "$1"); do
+    name="${image##*/}"
+    name="${name%%:*}"
+    name="${name//-/_}"
+    set_setting "${name^^}_TAG" "${image##*:}"
+  done
+}
+
 # A subshell, so the registry token is deleted whatever happens.
 pull() (
   login="$(mktemp -d)"
@@ -116,7 +129,7 @@ start() {
     find infra -type d -exec chmod 755 {} + &&
     find infra -type f -exec chmod 644 {} + &&
     bash infra/scripts/init-env.sh .env &&
-    set_setting IMAGE_TAG "$1" &&
+    set_image_tags "$1" &&
     compose config -q &&
     { [[ -z "$(compose ps -q --status running nginx)" ]] || nginx -t; } &&
     start_services &&
@@ -172,13 +185,18 @@ start_monitoring() {
     up -d --quiet-pull --wait --wait-timeout 420 --remove-orphans
 }
 
-# Old releases and their images. The running one and the previous one always stay.
+# Old releases, and their images that no remaining release uses. The running one and the previous one
+# always stay.
 find releases -name 'sha-*.tgz' -printf '%T@ %p\n' | sort -rn | tail -n +$((keep + 1)) | cut -d' ' -f2 |
   while read -r old; do
     name="$(basename "$old" .tgz)"
     [[ "$name" != "$release" && "$name" != "$(read_file releases/previous)" ]] || continue
-    for image in $(images_of "$name"); do docker image rm "$image" >/dev/null 2>&1 || true; done
+    images="$(images_of "$name")"
     rm -f "$old"
+    kept="$(for bundle in releases/sha-*.tgz; do images_of "$(basename "$bundle" .tgz)"; done)"
+    for image in $images; do
+      grep -qxF "$image" <<<"$kept" || docker image rm "$image" >/dev/null 2>&1 || true
+    done
   done
 echo "== $release is live"
 

@@ -55,7 +55,7 @@ Hợp đồng nằm trong `contracts/`: OpenAPI cho REST, JSON Schema cho từng
 
 | Quyết định | Lý do | Cái giá |
 |---|---|---|
-| Monorepo, Gradle multi-project | Một PR đổi được cả hợp đồng lẫn hai phía; CI test cả hệ thống cùng lúc | Mọi service build lại khi thư viện chung đổi |
+| Monorepo, Gradle multi-project | Một PR đổi được cả hợp đồng lẫn hai phía; CI chỉ build service thay đổi nhưng vẫn E2E cả hệ thống | Mọi service build lại khi thư viện chung đổi |
 | Saga điều phối (orchestration) đặt ở booking | Trạng thái nằm một chỗ, dễ xử lý thời hạn và dễ tra khi có sự cố | booking biết về payment và notification |
 | Outbox và inbox thay vì gửi thẳng lên RabbitMQ | Không mất sự kiện khi RabbitMQ ngừng, không xử lý lặp khi sự kiện gửi lại | Dữ liệu giữa các service khớp sau một khoảng trễ ngắn |
 | Một PostgreSQL, mỗi service một database | VPS nhỏ; vẫn tách dữ liệu và quyền truy cập | PostgreSQL ngừng thì mọi service ngừng |

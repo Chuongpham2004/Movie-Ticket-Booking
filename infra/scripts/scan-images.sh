@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Fails when an image has a HIGH or CRITICAL vulnerability that already has a fix.
+# scan-images.sh [COMPONENT...]; without arguments, all of them.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Stops Git Bash on Windows from rewriting the paths inside the container.
@@ -11,7 +12,8 @@ reports="build/reports/trivy"
 mkdir -p "$reports"
 failed=0
 
-for dir in services/*/ web; do
+[[ $# -gt 0 ]] || set -- services/*/ web
+for dir in "$@"; do
   service="$(basename "$dir")"
   echo "Scanning $prefix/$service:$tag"
   if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v cinema-trivy-cache:/root/.cache \
