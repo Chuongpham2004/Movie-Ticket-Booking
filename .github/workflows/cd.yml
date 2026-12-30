@@ -3,42 +3,56 @@ name: CD
 on:
   push:
     branches: [main]
+    # Nothing to deploy.
+    paths-ignore: ['docs/**', '**.md']
 
 permissions:
   contents: read
 
 jobs:
   ci:
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/ci.yml
 
   publish:
     name: Publish images
     needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.ci.outputs.components != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
       - name: Push the tested images to GHCR
         env:
           TOKEN: ${{ github.token }}
+          COMPONENTS: ${{ needs.ci.outputs.components }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker load -q -i images.tar.gz
-          for image in $(docker image ls --format '{{.Repository}}' 'cinema/*'); do
-            target="$prefix/${image#cinema/}:sha-$GITHUB_SHA"
-            docker tag "$image:local" "$target"
+          for component in $COMPONENTS; do
+            target="$prefix/$component:$(bash infra/scripts/image-tags.sh "$component")"
+            docker tag "cinema/$component:local" "$target"
             docker push -q "$target"
           done
 
   deploy:
     name: Deploy to the VPS
-    needs: publish
+    needs: [ci, publish]
+    # Also when no image changed: the configuration under infra/ may have.
+    if: >-
+      !cancelled() && needs.ci.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.publish.result)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     environment: production
@@ -70,7 +84,7 @@ jobs:
         run: |
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           release="sha-$GITHUB_SHA"
-          bash infra/scripts/make-bundle.sh "$prefix" "$release" "$RUNNER_TEMP/bundle.tgz"
+          bash infra/scripts/make-bundle.sh "$prefix" "$RUNNER_TEMP/bundle.tgz"
           ssh vps "umask 077; mkdir -p cinema/releases && cat >cinema/releases/$release.tgz" <"$RUNNER_TEMP/bundle.tgz"
           ssh vps "cat >cinema/deploy.sh.new && mv cinema/deploy.sh.new cinema/deploy.sh" <infra/scripts/deploy.sh
           echo "$TOKEN" | ssh vps "IMAGE_PREFIX=$prefix PUBLIC_IP=$HOST PUBLIC_DOMAIN=$DOMAIN CLOUDFLARE_ONLY=$CLOUDFLARE_ONLY REGISTRY_USER=$GITHUB_ACTOR bash cinema/deploy.sh $release"

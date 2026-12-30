@@ -20,6 +20,7 @@ x-service: &service
   stop_grace_period: 30s
   logging: *logging
 
+# On the server deploy.sh sets one tag per component; elsewhere IMAGE_TAG is used for all.
 services:
   nginx:
     image: nginxinc/nginx-unprivileged:1.29-alpine
@@ -42,14 +43,14 @@ services:
 
   web:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/web:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/web:${WEB_TAG:-${IMAGE_TAG:?}}
     mem_limit: 24m
     cpus: 0.5
     stop_grace_period: 5s
 
   movie-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/movie-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/movie-service:${MOVIE_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/movie
       DB_USERNAME: movie
@@ -59,7 +60,7 @@ services:
 
   identity-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/identity-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/identity-service:${IDENTITY_SERVICE_TAG:-${IMAGE_TAG:?}}
     # The edge network reaches the Internet, where Cloudflare checks captcha tokens.
     networks: [internal, edge]
     environment:
@@ -76,7 +77,7 @@ services:
 
   cinema-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/cinema-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/cinema-service:${CINEMA_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/cinema
       DB_USERNAME: cinema
@@ -86,7 +87,7 @@ services:
 
   schedule-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/schedule-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/schedule-service:${SCHEDULE_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/schedule
       DB_USERNAME: schedule
@@ -100,7 +101,7 @@ services:
 
   booking-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/booking-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/booking-service:${BOOKING_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/booking
       DB_USERNAME: booking
@@ -115,7 +116,7 @@ services:
 
   payment-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/payment-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/payment-service:${PAYMENT_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/payment
       DB_USERNAME: payment
@@ -129,7 +130,7 @@ services:
 
   notification-service:
     <<: *service
-    image: ${IMAGE_PREFIX:?}/notification-service:${IMAGE_TAG:?}
+    image: ${IMAGE_PREFIX:?}/notification-service:${NOTIFICATION_SERVICE_TAG:-${IMAGE_TAG:?}}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/notification
       DB_USERNAME: notification

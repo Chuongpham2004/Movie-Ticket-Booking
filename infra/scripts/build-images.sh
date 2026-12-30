@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds one image per service from jars already produced by ./gradlew bootJar, and the web app.
+# Builds images from jars already produced by ./gradlew bootJar, and the web app.
+# build-images.sh [COMPONENT...]; without arguments, everything that has a jar and the web app.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 prefix="${IMAGE_PREFIX:-cinema}"
@@ -12,12 +13,18 @@ if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
     --label "org.opencontainers.image.revision=$GITHUB_SHA")
 fi
 
-for jar in services/*/build/libs/app.jar; do
-  service="$(echo "$jar" | cut -d/ -f2)"
-  echo "Building $prefix/$service:$tag"
-  docker build -q -f infra/docker/service.Dockerfile --build-arg "SERVICE=$service" "${labels[@]}" -t "$prefix/$service:$tag" .
-done
+components=("$@")
+if [[ $# -eq 0 ]]; then
+  for jar in services/*/build/libs/app.jar; do components+=("$(echo "$jar" | cut -d/ -f2)"); done
+  components+=(web)
+fi
 
-# The web app is built inside Docker, so the runner needs no Node.js.
-echo "Building $prefix/web:$tag"
-docker build -q -f infra/docker/web.Dockerfile "${labels[@]}" -t "$prefix/web:$tag" .
+for component in "${components[@]}"; do
+  echo "Building $prefix/$component:$tag"
+  if [[ "$component" == web ]]; then
+    # The web app is built inside Docker, so the runner needs no Node.js.
+    docker build -q -f infra/docker/web.Dockerfile "${labels[@]}" -t "$prefix/web:$tag" .
+  else
+    docker build -q -f infra/docker/service.Dockerfile --build-arg "SERVICE=$component" "${labels[@]}" -t "$prefix/$component:$tag" .
+  fi
+done

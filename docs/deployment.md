@@ -13,7 +13,24 @@ flowchart LR
     S -- lỗi --> R[Quay về bản trước, workflow báo đỏ]
 ```
 
-Image đưa lên VPS chính là image đã được quét và test trong CI, gắn tag `sha-<commit>`. VPS không build gì.
+Image đưa lên VPS chính là image đã được quét và test trong CI. VPS không build gì.
+
+## Chỉ build và deploy phần thay đổi
+
+Mỗi image có tag `src-<hash>`, tính từ các file đã commit tạo ra nó (`infra/scripts/image-tags.sh`). Tag đã có trên GHCR nghĩa là service đó không đổi: CI không test, build hay quét lại, và Compose trên VPS giữ nguyên container đang chạy.
+
+| Thay đổi | Test, build, quét | Khởi động lại trên VPS |
+|---|---|---|
+| `services/<tên>/` | Service đó | Service đó |
+| `frontend/`, `infra/web/` | `web` | `web` |
+| `libs/messaging/`, `contracts/events/` | booking, notification, payment, schedule | Bốn service đó |
+| `libs/web/`, `build-logic/`, `gradle/`, `service.Dockerfile` | Mọi service Java | Mọi service Java |
+| Phần còn lại của `infra/` | Không build image nào | Container có cấu hình Compose đổi; Nginx nạp lại cấu hình |
+| Chỉ `docs/` hoặc file `.md` | Không | Không deploy |
+
+Smoke test và E2E vẫn chạy trên cả hệ thống, vì chúng kiểm tra các service làm việc với nhau; image không đổi được kéo từ GHCR về. Bản phát hành vẫn tên `sha-<commit>` và ghi rõ tag của từng image, nên rollback vẫn đưa cả hệ thống về đúng bản đó.
+
+Cái giá: image không đổi thì không được quét lại và không nhận bản vá mới của image nền. Muốn build lại tất cả, sửa một dòng chú thích trong `infra/scripts/build-images.sh`.
 
 ## Chuẩn bị một lần
 

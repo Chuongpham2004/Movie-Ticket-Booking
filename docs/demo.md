@@ -100,7 +100,7 @@ Trên máy, chạy `python infra/scripts/risk-test.py` (khoảng 50 giây) và g
 ### Phút 15: bản mới trên VPS
 
 1. CD xanh: smoke test chạy trên VPS ở bước cuối của job Deploy.
-2. Trang Packages của repo: image gắn tag `sha-<commit>`.
+2. Trang Packages của repo: image gắn tag `src-<hash>`.
 3. `tail -3 ~/cinema/releases/history.log`.
 
 ### Phút 16: rollback
